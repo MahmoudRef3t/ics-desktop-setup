@@ -93,7 +93,7 @@ jobs:
           if (-not (Test-Path "docs\screenshot.png")) { Write-Host "nothing to commit"; exit 0 }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/screenshot.png
+          git add docs
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) { Write-Host "screenshot unchanged"; exit 0 }
           git commit -m "Update app screenshot"
