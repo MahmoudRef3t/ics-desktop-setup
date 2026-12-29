@@ -185,7 +185,7 @@ namespace IcsDesktopSetup
                 QuietFont = new Font("Segoe UI", 11.5F * _fontScale);
             }
 
-            AutoScaleMode = AutoScaleMode.None;
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
 
             Text = "ICS Desktop Setup - متطلبات Office";
             StartPosition = FormStartPosition.CenterScreen;
