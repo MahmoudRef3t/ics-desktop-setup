@@ -71,17 +71,15 @@ jobs:
           $exe = "out-shot\IcsDesktopSetup.exe"
           New-Item -ItemType Directory -Force -Path docs | Out-Null
           if (-not (Test-Path $exe)) { Write-Host "no screenshot build"; exit 0 }
-          $name = "screenshot.png"
-          if ("${{ inputs.demo_long }}" -eq "true") { $name = "screenshot-long.png" }
-          if ("${{ inputs.demo_dpi }}" -eq "true") { $name = "screenshot-dpi.png" }
-          $shot = Join-Path $PWD "docs\$name"
-          $appArgs = @("--screenshot", "`"$shot`"", "--source", "`"C:\demo\ICS_CRM`"", "--target", "`"C:\Program Files\ICS\ICS CRM`"")
-          if ("${{ inputs.demo_long }}" -eq "true") { $appArgs += "--demo-long" }
-          if ("${{ inputs.demo_dpi }}" -eq "true") { $appArgs += "--demo-dpi150" }
-          $process = Start-Process -FilePath $exe -ArgumentList $appArgs -PassThru -Wait
-          Write-Host "exit code: $($process.ExitCode)"
-          if (Test-Path "docs\screenshot.log") { Get-Content "docs\screenshot.log" }
-          if (Test-Path $shot) { Write-Host "screenshot size: $((Get-Item $shot).Length) bytes" } else { Write-Host "no screenshot produced" }
+          $states = @("missing", "installing", "installed")
+          foreach ($state in $states) {
+            $shot = Join-Path $PWD ("docs\state-" + $state + ".png")
+            $appArgs = @("--screenshot", "`"$shot`"", "--demo-state", $state)
+            $process = Start-Process -FilePath $exe -ArgumentList $appArgs -PassThru -Wait
+            Write-Host "$state exit code: $($process.ExitCode)"
+            if (Test-Path ($shot + ".log")) { Get-Content ($shot + ".log") }
+            if (Test-Path $shot) { Write-Host "$state size: $((Get-Item $shot).Length) bytes" } else { Write-Host "$state produced nothing" }
+          }
 
       - name: Upload the screenshot
         if: always()
@@ -96,7 +94,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          if (-not (Test-Path "docs\screenshot.png")) { Write-Host "nothing to commit"; exit 0 }
+          if (-not (Test-Path "docs\state-missing.png")) { Write-Host "nothing to commit"; exit 0 }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs
