@@ -187,8 +187,8 @@ namespace IcsDesktopSetup
                 Margin = new Padding(0, 0, 14, 0)
             };
             _leftColumn.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            _leftColumn.RowStyles.Add(new RowStyle(SizeType.Absolute, 252F));
             _leftColumn.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            _leftColumn.RowStyles.Add(new RowStyle(SizeType.Absolute, 0F));
             _leftColumn.Controls.Add(BuildChecklistCard(), 0, 0);
             _leftColumn.Controls.Add(BuildLogCard(), 0, 1);
             return _leftColumn;
@@ -653,7 +653,7 @@ namespace IcsDesktopSetup
 
             if (hasOfficeButton)
             {
-                row.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
+                row.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
             }
 
             Label chip = new Label
@@ -696,19 +696,28 @@ namespace IcsDesktopSetup
 
             if (hasOfficeButton)
             {
+                Panel buttonHost = new Panel
+                {
+                    Dock = DockStyle.Fill,
+                    Height = 34,
+                    Margin = new Padding(6, 0, 0, 0)
+                };
+
                 Button browseOffice = new Button
                 {
                     Text = "استعراض مجلد Office",
-                    Dock = DockStyle.None,
+                    AutoSize = false,
                     Size = new Size(190, 26),
-                    Anchor = AnchorStyles.Top | AnchorStyles.Left,
-                    Margin = new Padding(6, 2, 0, 0)
+                    Anchor = AnchorStyles.Left | AnchorStyles.Top,
+                    Location = new Point(0, 4)
                 };
                 StyleSecondaryButton(browseOffice);
                 browseOffice.Font = new Font("Segoe UI", 8.5F);
                 browseOffice.Click += OfficeBrowse_Click;
-                row.Controls.Add(browseOffice, 0, 2);
-                row.SetColumnSpan(browseOffice, 2);
+                buttonHost.Controls.Add(browseOffice);
+
+                row.Controls.Add(buttonHost, 0, 2);
+                row.SetColumnSpan(buttonHost, 2);
             }
 
             return row;
@@ -1115,8 +1124,8 @@ namespace IcsDesktopSetup
             {
                 _progress.Value = 0;
                 _progress.Visible = true;
-                _leftColumn.RowStyles[0] = new RowStyle(SizeType.Percent, 55F);
-                _leftColumn.RowStyles[1] = new RowStyle(SizeType.Percent, 45F);
+                _leftColumn.RowStyles[0] = new RowStyle(SizeType.Absolute, 252F);
+                _leftColumn.RowStyles[1] = new RowStyle(SizeType.Percent, 100F);
                 _logCard.Visible = true;
             }
         }
