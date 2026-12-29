@@ -21,6 +21,11 @@ namespace IcsDesktopSetup
         public bool LaunchAfterInstall { get; set; }
 
         public bool PinToTaskbar { get; set; } = true;
+
+        public string ToArgument()
+        {
+            return InstallOptionsText.ToArgument(this);
+        }
     }
 
     public static class InstallOptionsText
