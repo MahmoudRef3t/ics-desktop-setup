@@ -40,7 +40,7 @@ namespace IcsDesktopSetup
         private static readonly Font LinkFont = new Font("Segoe UI", 8.5F, FontStyle.Underline);
         private static readonly Font PillFont = new Font("Segoe UI", 8.5F, FontStyle.Bold);
         private static readonly Font ButtonFont = new Font("Segoe UI", 10F, FontStyle.Bold);
-        private static readonly Font QuietFont = new Font("Segoe UI", 9.5F);
+        private static readonly Font QuietFont = new Font("Segoe UI", 11.5F);
 
         private const int Margin = 24;
         private const int SurfaceLeft = 24;
