@@ -10,6 +10,10 @@ on:
         description: 'Force the long evidence strings (debug layout proof)'
         type: boolean
         default: false
+      demo_dpi:
+        description: 'Simulate 150% display scaling (debug layout proof)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -69,9 +73,11 @@ jobs:
           if (-not (Test-Path $exe)) { Write-Host "no screenshot build"; exit 0 }
           $name = "screenshot.png"
           if ("${{ inputs.demo_long }}" -eq "true") { $name = "screenshot-long.png" }
+          if ("${{ inputs.demo_dpi }}" -eq "true") { $name = "screenshot-dpi.png" }
           $shot = Join-Path $PWD "docs\$name"
           $appArgs = @("--screenshot", "`"$shot`"", "--source", "`"C:\demo\ICS_CRM`"", "--target", "`"C:\Program Files\ICS\ICS CRM`"")
           if ("${{ inputs.demo_long }}" -eq "true") { $appArgs += "--demo-long" }
+          if ("${{ inputs.demo_dpi }}" -eq "true") { $appArgs += "--demo-dpi150" }
           $process = Start-Process -FilePath $exe -ArgumentList $appArgs -PassThru -Wait
           Write-Host "exit code: $($process.ExitCode)"
           if (Test-Path "docs\screenshot.log") { Get-Content "docs\screenshot.log" }
