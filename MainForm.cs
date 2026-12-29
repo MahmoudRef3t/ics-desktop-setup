@@ -52,6 +52,7 @@ namespace IcsDesktopSetup
         private const int RowHeight = 76;
         private const int SurfaceHeight = HeaderHeight + RowHeight + 1 + RowHeight;
         private const int GlyphSize = 28;
+        private const int RowTextWidth = SurfaceWidth - Margin - 68;
 
         private sealed class Anim
         {
@@ -97,6 +98,7 @@ namespace IcsDesktopSetup
         private readonly List<Anim> _anims = new List<Anim>();
         private readonly System.Windows.Forms.Timer _animTimer = new System.Windows.Forms.Timer { Interval = 15 };
 
+        private readonly ToolTip _tip = new ToolTip();
         private readonly TextBox _log = new TextBox();
         private readonly Button _installButton = new Button();
         private readonly Button _refreshButton = new Button();
@@ -104,6 +106,8 @@ namespace IcsDesktopSetup
         private List<CheckResult> _results = new List<CheckResult>();
         private CancellationTokenSource? _cts;
         private string? _officeFolder;
+        public static bool DemoLong { get; set; }
+
         private bool _installing;
         private bool _checking;
         private bool _canInstall;
@@ -294,11 +298,11 @@ namespace IcsDesktopSetup
             _surface.Controls.Add(glyph);
             _glyphs[index] = glyph;
 
-            Label name = MakeText(string.Empty, NameFont, TextDark, SurfaceWidth - 68, top + 15, 520);
+            Label name = MakeText(string.Empty, NameFont, TextDark, SurfaceWidth - 68, top + 15, RowTextWidth);
             _surface.Controls.Add(name);
             _names[index] = name;
 
-            Label evidence = MakeText(string.Empty, EvidenceFont, TextMuted, SurfaceWidth - 68, top + 41, 600);
+            Label evidence = MakeText(string.Empty, EvidenceFont, TextMuted, SurfaceWidth - 68, top + 41, RowTextWidth);
             _surface.Controls.Add(evidence);
             _evidences[index] = evidence;
 
@@ -586,6 +590,63 @@ namespace IcsDesktopSetup
             }
         }
 
+        private static string LongEvidence(int index)
+        {
+            return index == 0
+                ? @"C:\Program Files (x86)\Common Files\Microsoft Shared\OFFICE14\mso.dll"
+                : @"HKLM\SOFTWARE\Microsoft\Office\14.0\Common\InstallRoot = C:\Program Files (x86)\Microsoft Office\Office14";
+        }
+
+        private static string ElideMiddle(string text, Font font, int maxWidth)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return text;
+            }
+
+            if (TextRenderer.MeasureText(text, font).Width <= maxWidth)
+            {
+                return text;
+            }
+
+            const string Tail = "...";
+            int low = 0;
+            int high = text.Length;
+
+            while (low < high)
+            {
+                int keep = (low + high + 1) / 2;
+                string candidate = Shorten(text, keep, Tail);
+                if (TextRenderer.MeasureText(candidate, font).Width <= maxWidth)
+                {
+                    low = keep;
+                }
+                else
+                {
+                    high = keep - 1;
+                }
+            }
+
+            return Shorten(text, low, Tail);
+        }
+
+        private static string Shorten(string text, int keep, string tail)
+        {
+            if (keep <= 0)
+            {
+                return tail;
+            }
+
+            if (keep >= text.Length)
+            {
+                return text;
+            }
+
+            int head = (keep + 1) / 2;
+            int back = keep - head;
+            return text.Substring(0, head) + tail + text.Substring(text.Length - back);
+        }
+
         private async Task RefreshChecksAsync()
         {
             if (_checking)
@@ -651,16 +712,19 @@ namespace IcsDesktopSetup
             _lastGlyphFill[index] = Color.Empty;
 
             Label name = _names[index];
-            name.Text = result.Title;
-            Size nameSize = name.GetPreferredSize(new Size(520, 0));
+            name.Text = ElideMiddle(result.Title, NameFont, RowTextWidth);
+            Size nameSize = name.GetPreferredSize(new Size(RowTextWidth, 0));
             name.Size = nameSize;
-            _nameLeft[index] = Math.Max(0, (SurfaceWidth - 68) - nameSize.Width);
+            _nameLeft[index] = Math.Max(Margin, (SurfaceWidth - 68) - nameSize.Width);
+            _tip.SetToolTip(name, result.Title);
 
             Label evidence = _evidences[index];
-            evidence.Text = result.Evidence;
-            Size evidenceSize = evidence.GetPreferredSize(new Size(600, 0));
+            string evidenceText = DemoLong ? LongEvidence(index) : result.Evidence;
+            evidence.Text = ElideMiddle(evidenceText, EvidenceFont, RowTextWidth);
+            Size evidenceSize = evidence.GetPreferredSize(new Size(RowTextWidth, 0));
             evidence.Size = evidenceSize;
-            _evidenceLeft[index] = Math.Max(0, (SurfaceWidth - 68) - evidenceSize.Width);
+            _evidenceLeft[index] = Math.Max(Margin, (SurfaceWidth - 68) - evidenceSize.Width);
+            _tip.SetToolTip(evidence, evidenceText);
 
             ApplyRow(index);
         }
