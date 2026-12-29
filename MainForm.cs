@@ -68,7 +68,7 @@ namespace IcsDesktopSetup
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
-            ClientSize = new Size(900, 560);
+            ClientSize = new Size(900, 470);
             BackColor = PageBack;
             RightToLeft = RightToLeft.No;
             Font = SubtitleFont;
@@ -87,10 +87,10 @@ namespace IcsDesktopSetup
             _statusLabel.Font = SubtitleFont;
             _statusLabel.ForeColor = TextMuted;
             _statusLabel.Text = string.Empty;
-            _statusLabel.Location = new Point(40, 322);
+            _statusLabel.Location = new Point(40, 320);
             Controls.Add(_statusLabel);
 
-            _folderBox.Location = new Point(176, 358);
+            _folderBox.Location = new Point(176, 352);
             _folderBox.Size = new Size(684, 26);
             _folderBox.BorderStyle = BorderStyle.FixedSingle;
             _folderBox.ReadOnly = true;
@@ -100,7 +100,7 @@ namespace IcsDesktopSetup
             Controls.Add(_folderBox);
 
             _browseButton.Text = "استعراض...";
-            _browseButton.Location = new Point(40, 354);
+            _browseButton.Location = new Point(40, 350);
             _browseButton.Size = new Size(124, 32);
             _browseButton.FlatStyle = FlatStyle.Flat;
             _browseButton.FlatAppearance.BorderSize = 1;
@@ -123,7 +123,7 @@ namespace IcsDesktopSetup
             Controls.Add(_log);
 
             _installButton.Text = "ثبّت الناقص";
-            _installButton.Location = new Point(660, 486);
+            _installButton.Location = new Point(660, 400);
             _installButton.Size = new Size(200, 42);
             _installButton.FlatStyle = FlatStyle.Flat;
             _installButton.FlatAppearance.BorderSize = 0;
@@ -135,7 +135,7 @@ namespace IcsDesktopSetup
             Controls.Add(_installButton);
 
             _refreshButton.Text = "إعادة الفحص";
-            _refreshButton.Location = new Point(40, 486);
+            _refreshButton.Location = new Point(40, 400);
             _refreshButton.Size = new Size(150, 42);
             _refreshButton.FlatStyle = FlatStyle.Flat;
             _refreshButton.FlatAppearance.BorderSize = 1;
@@ -265,7 +265,7 @@ namespace IcsDesktopSetup
             _statusLabel.ForeColor = color;
             Size preferred = _statusLabel.GetPreferredSize(new Size(820, 0));
             _statusLabel.Size = preferred;
-            _statusLabel.Location = new Point(Math.Max(40, 860 - preferred.Width), 322);
+            _statusLabel.Location = new Point(Math.Max(40, 860 - preferred.Width), 320);
         }
 
         private void BrowseOffice_Click(object? sender, EventArgs e)
@@ -327,7 +327,7 @@ namespace IcsDesktopSetup
 
             _installing = true;
             _cts = new CancellationTokenSource();
-            _log.Visible = true;
+            SetLogVisible(true);
             _log.Clear();
             AppendLog("بدء تثبيت Office Shared Features من " + _officeFolder);
             UpdateState();
@@ -364,8 +364,18 @@ namespace IcsDesktopSetup
                 _installing = false;
                 _cts?.Dispose();
                 _cts = null;
+                SetLogVisible(false);
                 UpdateState();
             }
+        }
+
+        private void SetLogVisible(bool visible)
+        {
+            _log.Visible = visible;
+            int buttonsTop = visible ? 480 : 400;
+            _installButton.Top = buttonsTop;
+            _refreshButton.Top = buttonsTop;
+            ClientSize = new Size(900, visible ? 560 : 470);
         }
 
         private void AppendLog(string message)
