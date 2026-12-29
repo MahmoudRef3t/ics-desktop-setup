@@ -1,0 +1,77 @@
+name: screenshot
+
+# Separate from the build workflow on purpose: this one may fail and must never
+# turn the build red. Run it by hand from the Actions tab when a screenshot is needed.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  screenshot:
+    runs-on: windows-latest
+    continue-on-error: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build with the non-elevated manifest
+        continue-on-error: true
+        run: dotnet build IcsDesktopSetup.csproj -c Release -p:ApplicationManifest=app.screenshot.manifest -o out-shot
+
+      - name: Prepare demo VB6 source folder
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $demo = "C:\demo\ICS_CRM"
+          New-Item -ItemType Directory -Force -Path $demo | Out-Null
+          Copy-Item "$env:WINDIR\System32\notepad.exe" (Join-Path $demo "ICS_CRM.exe") -Force
+          1..12 | ForEach-Object { Set-Content -Path (Join-Path $demo ("data{0}.dat" -f $_)) -Value "demo file" }
+          Set-Content -Path (Join-Path $demo "MSO.DLL") -Value "placeholder"
+          Set-Content -Path (Join-Path $demo "MSCOMCTL.OCX") -Value "placeholder"
+          Set-Content -Path (Join-Path $demo "RICHTX32.OCX") -Value "placeholder"
+          Get-ChildItem $demo | Select-Object Name, Length
+
+      - name: Capture the window
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = "out-shot\IcsDesktopSetup.exe"
+          New-Item -ItemType Directory -Force -Path docs | Out-Null
+          if (-not (Test-Path $exe)) { Write-Host "no screenshot build"; exit 0 }
+          $shot = Join-Path $PWD "docs\screenshot.png"
+          $appArgs = @("--screenshot", $shot, "--source", "C:\demo\ICS_CRM", "--target", "C:\Program Files\ICS\ICS CRM")
+          $process = Start-Process -FilePath $exe -ArgumentList $appArgs -PassThru -Wait
+          Write-Host "exit code: $($process.ExitCode)"
+          if (Test-Path "docs\screenshot.log") { Get-Content "docs\screenshot.log" }
+          if (Test-Path $shot) { Write-Host "screenshot size: $((Get-Item $shot).Length) bytes" } else { Write-Host "no screenshot produced" }
+
+      - name: Upload the screenshot
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-screenshot
+          path: docs/screenshot.png
+          if-no-files-found: warn
+
+      - name: Commit the screenshot
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "docs\screenshot.png")) { Write-Host "nothing to commit"; exit 0 }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshot.png
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) { Write-Host "screenshot unchanged"; exit 0 }
+          git commit -m "Update app screenshot"
+          git push origin HEAD:main
