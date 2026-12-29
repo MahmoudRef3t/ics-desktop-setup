@@ -1,87 +1,56 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
+using Microsoft.Win32;
 
 namespace IcsDesktopSetup
 {
-    public enum RequirementState
-    {
-        Installed,
-        Missing,
-        WillInstall,
-        NotRequired
-    }
-
-    public sealed class RequirementItem
+    public sealed class CheckResult
     {
         public string Key { get; set; } = string.Empty;
 
         public string Title { get; set; } = string.Empty;
 
-        public string Detail { get; set; } = string.Empty;
+        public string Evidence { get; set; } = string.Empty;
 
-        public RequirementState State { get; set; }
+        public bool Installed { get; set; }
     }
 
-    public sealed class PrerequisiteProbe
+    public static class OfficeCheck
     {
-        public bool OfficeInstalled { get; set; }
+        public const string OfficeToolsKey = @"SOFTWARE\Microsoft\Office\14.0\Common\InstallRoot";
 
-        public bool OfficeFolder { get; set; }
-
-        public string? OfficeCustomFolder { get; set; }
-    }
-
-    public static class PrerequisiteChecker
-    {
-        public static PrerequisiteProbe Probe()
+        public static List<CheckResult> Run()
         {
-            PrerequisiteProbe probe = new PrerequisiteProbe
+            List<CheckResult> results = new List<CheckResult>();
+
+            string? msoPath = MsoDllPath();
+            results.Add(new CheckResult
             {
-                OfficeInstalled = MsoDllPath() != null,
-                OfficeFolder = FolderHasInstaller(AppContext.BaseDirectory, "Office")
-            };
-
-            return probe;
-        }
-
-        public static List<RequirementItem> BuildItems(PrerequisiteProbe probe, bool allowAutoInstall)
-        {
-            List<RequirementItem> items = new List<RequirementItem>();
-
-            items.Add(new RequirementItem
-            {
-                Key = "office",
+                Key = "office-shared",
                 Title = "Office Shared Features (mso.dll)",
-                Detail = probe.OfficeInstalled
-                    ? "mso.dll"
-                    : (string.IsNullOrWhiteSpace(probe.OfficeCustomFolder) ? MissingHint("Office") : probe.OfficeCustomFolder!),
-                State = ResolveState(probe.OfficeInstalled, probe.OfficeFolder, allowAutoInstall)
+                Installed = msoPath != null,
+                Evidence = msoPath ?? ("مش موجود في " + MsoDllExpectedPath())
             });
 
-            return items;
+            string toolsEvidence;
+            bool toolsInstalled = OfficeToolsInstalled(out toolsEvidence);
+            results.Add(new CheckResult
+            {
+                Key = "office-tools",
+                Title = "Office 2010 Tools",
+                Installed = toolsInstalled,
+                Evidence = toolsEvidence
+            });
+
+            return results;
         }
 
         public static string? MsoDllPath()
         {
-            List<string> roots = new List<string>();
-
-            string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            if (!string.IsNullOrEmpty(programFiles))
+            foreach (string root in ProgramFilesRoots())
             {
-                roots.Add(Path.Combine(programFiles, "Common Files"));
-            }
-
-            string programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-            if (!string.IsNullOrEmpty(programFilesX86))
-            {
-                roots.Add(Path.Combine(programFilesX86, "Common Files"));
-            }
-
-            foreach (string root in roots)
-            {
-                string candidate = Path.Combine(root, "Microsoft Shared", "OFFICE14", "mso.dll");
+                string candidate = Path.Combine(root, "Common Files", "Microsoft Shared", "OFFICE14", "mso.dll");
                 if (File.Exists(candidate))
                 {
                     return candidate;
@@ -97,42 +66,48 @@ namespace IcsDesktopSetup
             return Path.Combine(programFiles, "Common Files", "Microsoft Shared", "OFFICE14", "mso.dll");
         }
 
-        private static RequirementState ResolveState(bool installed, bool folderPresent, bool allowAutoInstall)
+        public static bool OfficeToolsInstalled(out string evidence)
         {
-            if (installed)
+            foreach (RegistryView view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
             {
-                return RequirementState.Installed;
-            }
-
-            if (folderPresent && allowAutoInstall)
-            {
-                return RequirementState.WillInstall;
-            }
-
-            return RequirementState.Missing;
-        }
-
-        private static string MissingHint(string folderName)
-        {
-            return "حط مجلد " + folderName + " جنب البرنامج.";
-        }
-
-        private static bool FolderHasInstaller(string baseFolder, string folderName)
-        {
-            try
-            {
-                string folder = Path.Combine(baseFolder, folderName);
-                if (!Directory.Exists(folder))
+                try
                 {
-                    return false;
+                    using RegistryKey baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+                    using RegistryKey? key = baseKey.OpenSubKey(OfficeToolsKey);
+                    if (key != null)
+                    {
+                        string? path = key.GetValue("Path") as string;
+                        evidence = "HKLM\\" + OfficeToolsKey + (string.IsNullOrWhiteSpace(path) ? string.Empty : " = " + path);
+                        return true;
+                    }
                 }
+                catch (Exception)
+                {
+                    // A registry view that is not available is not a finding.
+                }
+            }
 
-                return Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly).Any();
-            }
-            catch (Exception)
+            evidence = "مفيش مفتاح HKLM\\" + OfficeToolsKey;
+            return false;
+        }
+
+        private static IEnumerable<string> ProgramFilesRoots()
+        {
+            List<string> roots = new List<string>();
+
+            string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            if (!string.IsNullOrEmpty(programFiles))
             {
-                return false;
+                roots.Add(programFiles);
             }
+
+            string programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+            if (!string.IsNullOrEmpty(programFilesX86))
+            {
+                roots.Add(programFilesX86);
+            }
+
+            return roots;
         }
     }
 }

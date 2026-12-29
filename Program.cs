@@ -27,26 +27,13 @@ namespace IcsDesktopSetup
             }
 
             bool elevatedInstall = HasFlag(args, "--elevated-install");
-            string? source = ReadArgument(args, "--source");
-            string? target = ReadArgument(args, "--target");
-            string? options = ReadArgument(args, "--options");
+            string? officeFolder = ReadArgument(args, "--office");
 
             using MainForm form = new MainForm();
 
-            if (!string.IsNullOrWhiteSpace(source) || !string.IsNullOrWhiteSpace(target))
-            {
-                form.ApplyStartupPaths(source, target);
-            }
-
-            string? officeFolder = ReadArgument(args, "--office");
             if (!string.IsNullOrWhiteSpace(officeFolder))
             {
                 form.SetOfficeFolder(officeFolder);
-            }
-
-            if (!string.IsNullOrWhiteSpace(options))
-            {
-                form.ApplyOptions(InstallOptionsText.FromArgument(options));
             }
 
             if (elevatedInstall)
