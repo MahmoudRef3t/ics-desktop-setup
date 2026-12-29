@@ -42,6 +42,7 @@ namespace IcsDesktopSetup
         private Font ButtonFont = new Font("Segoe UI", 10F, FontStyle.Bold);
         private Font QuietFont = new Font("Segoe UI", 11.5F);
 
+        private int _clientWidth = 900;
         private float _layoutScale = 1F;
         private float _fontScale = 1F;
         private int Margin;
@@ -166,8 +167,22 @@ namespace IcsDesktopSetup
             Margin = S(24);
             SurfaceLeft = S(24);
             SurfaceTop = S(20);
-            SurfaceWidth = S(852);
             HeaderHeight = S(56);
+
+            // Never open wider or taller than the screen it has to live on.
+            Rectangle workArea = Screen.PrimaryScreen != null
+                ? Screen.PrimaryScreen.WorkingArea
+                : new Rectangle(0, 0, 1920, 1080);
+            int maxWidth = workArea.Width - S(80);
+            int maxHeight = workArea.Height - S(80);
+            int desiredWidth = S(900);
+            if (maxWidth > S(320) && desiredWidth > maxWidth)
+            {
+                desiredWidth = maxWidth;
+            }
+
+            _clientWidth = desiredWidth;
+            SurfaceWidth = _clientWidth - (2 * Margin);
             GlyphSize = S(28);
             TextRight = SurfaceWidth - S(68);
             RowTextWidth = SurfaceWidth - Margin - S(68);
@@ -193,7 +208,7 @@ namespace IcsDesktopSetup
             MaximizeBox = false;
             MinimumSize = Size.Empty;
             MaximumSize = Size.Empty;
-            ClientSize = new Size(S(900), S(320));
+            ClientSize = new Size(_clientWidth, Math.Min(S(320), maxHeight));
             BackColor = PageBack;
             RightToLeft = RightToLeft.No;
             Font = CountFont;
@@ -701,14 +716,15 @@ namespace IcsDesktopSetup
             _log.Location = new Point(Margin, contentBottom);
 
             int clientHeight = contentBottom + (_log.Visible ? _log.Height + S(12) : 0) + _installButton.Height + Margin;
-            ClientSize = new Size(S(900), clientHeight);
+            int maxClientHeight = (Screen.PrimaryScreen != null ? Screen.PrimaryScreen.WorkingArea.Height : 1080) - S(80);
+            ClientSize = new Size(_clientWidth, Math.Min(clientHeight, maxClientHeight));
             LayoutBottomBar();
         }
 
         private void LayoutBottomBar()
         {
             int bottom = ClientSize.Height - Margin;
-            _installButton.Location = new Point(ClientSize.Width - Margin - _installButton.Width, bottom - _installButton.Height);
+            _installButton.Location = new Point(Math.Max(Margin, ClientSize.Width - Margin - _installButton.Width), bottom - _installButton.Height);
             _refreshButton.Location = new Point(Margin, bottom - _refreshButton.Height);
         }
 
