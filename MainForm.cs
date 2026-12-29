@@ -605,7 +605,7 @@ namespace IcsDesktopSetup
                 };
 
                 _checklistRows.RowCount = 1;
-                _checklistRows.RowStyles.Add(new RowStyle(SizeType.Absolute, item.Key == "office" ? 94F : 60F));
+                _checklistRows.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));
                 _checklistRows.Controls.Add(placeholder, 0, 0);
 
                 _lblChecklistNote.BackColor = Color.FromArgb(248, 250, 252);
