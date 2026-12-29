@@ -89,6 +89,7 @@ namespace IcsDesktopSetup
         private readonly double[] _rowSlide = { 0, 0 };
         private readonly double[] _glyphScale = { 1, 1 };
         private readonly int[] _rowHeight = new int[2];
+        private readonly int[] _nameLeft = new int[2];
         private readonly int[] _nameTop = new int[2];
         private readonly int[] _evidenceTop = new int[2];
         private readonly int[] _noteTop = new int[2];
@@ -284,16 +285,7 @@ namespace IcsDesktopSetup
             _glyphs[index] = glyph;
             _glyphLeft[index] = SurfaceWidth - Margin - GlyphSize;
 
-            Label name = new Label
-            {
-                AutoSize = true,
-                RightToLeft = RightToLeft.Yes,
-                TextAlign = ContentAlignment.MiddleRight,
-                Font = NameFont,
-                ForeColor = TextDark,
-                Text = string.Empty,
-                UseMnemonic = false
-            };
+            Label name = MakeRowLabel(NameFont, TextDark);
             _surface.Controls.Add(name);
             _names[index] = name;
 
@@ -577,7 +569,7 @@ namespace IcsDesktopSetup
 
             int slide = (int)Math.Round(_rowSlide[index]);
             _pills[index].Location = new Point(Margin, _pillTop[index] + slide);
-            _names[index].Location = new Point(Margin, _nameTop[index] + slide);
+            _names[index].Location = new Point(_nameLeft[index], _nameTop[index] + slide);
             _evidences[index].Location = new Point(Margin, _evidenceTop[index] + slide);
             _notes[index].Location = new Point(Margin, _noteTop[index] + slide);
 
@@ -612,6 +604,7 @@ namespace IcsDesktopSetup
                 Label note = _notes[i];
 
                 int nameHeight = TextRenderer.MeasureText(name.Text, NameFont).Height;
+                _nameLeft[i] = Margin;
                 int evidenceHeight = evidence.Visible
                     ? TextRenderer.MeasureText(evidence.Text, LinkFont, new Size(RowTextWidth, 0), TextFormatFlags.WordBreak).Height
                     : 0;
@@ -632,13 +625,15 @@ namespace IcsDesktopSetup
                 _pillTop[i] = top + ((height - 30) / 2);
                 _glyphTop[i] = top + ((height - GlyphSize) / 2);
 
-                Size nameSize = TextRenderer.MeasureText(name.Text, NameFont);
-                name.Size = nameSize;
-                name.Location = new Point(Math.Max(Margin, TextRight - nameSize.Width), _nameTop[i]);
+                name.Size = new Size(RowTextWidth, nameHeight);
+                name.Location = new Point(Margin, _nameTop[i]);
+                name.BringToFront();
                 evidence.Location = new Point(Margin, _evidenceTop[i]);
                 evidence.Size = new Size(RowTextWidth, evidenceHeight);
+                evidence.BringToFront();
                 note.Location = new Point(Margin, _noteTop[i]);
                 note.Size = new Size(RowTextWidth, noteHeight);
+                note.BringToFront();
 
                 top += height + 1;
             }
