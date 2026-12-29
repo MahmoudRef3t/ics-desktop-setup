@@ -125,9 +125,19 @@ namespace IcsDesktopSetup
 
         private Control BuildHeader()
         {
-            Panel header = new Panel { Dock = DockStyle.Fill, BackColor = PageBack };
+            TableLayoutPanel header = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = PageBack,
+                ColumnCount = 1,
+                RowCount = 3
+            };
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            header.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
+            header.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
+            header.RowStyles.Add(new RowStyle(SizeType.Absolute, 22F));
 
-            Panel badge = new Panel { Size = new Size(44, 26), Location = new Point(0, 6), BackColor = Primary };
+            Panel badge = new Panel { Dock = DockStyle.Left, Size = new Size(44, 26), BackColor = Primary };
             Label badgeText = new Label
             {
                 Dock = DockStyle.Fill,
@@ -142,33 +152,29 @@ namespace IcsDesktopSetup
 
             Label title = new Label
             {
-                AutoSize = false,
-                Location = new Point(0, 44),
-                Size = new Size(836, 34),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Dock = DockStyle.Fill,
                 Text = "فحص متطلبات Office",
                 TextAlign = ContentAlignment.MiddleRight,
                 RightToLeft = RightToLeft.No,
+                AutoSize = false,
                 Font = new Font("Segoe UI", 20F, FontStyle.Bold),
                 ForeColor = TextDark
             };
 
             Label subtitle = new Label
             {
-                AutoSize = false,
-                Location = new Point(0, 76),
-                Size = new Size(836, 20),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Dock = DockStyle.Fill,
                 Text = "البرنامج بيتأكد من مكوّنات Office اللي قوائم برامج VB6 محتاجاها.",
                 TextAlign = ContentAlignment.MiddleRight,
                 RightToLeft = RightToLeft.No,
+                AutoSize = false,
                 Font = new Font("Segoe UI", 9.5F),
                 ForeColor = TextMuted
             };
 
-            header.Controls.Add(badge);
-            header.Controls.Add(title);
-            header.Controls.Add(subtitle);
+            header.Controls.Add(badge, 0, 0);
+            header.Controls.Add(title, 0, 1);
+            header.Controls.Add(subtitle, 0, 2);
             return header;
         }
 
@@ -268,14 +274,25 @@ namespace IcsDesktopSetup
                 Padding = new Padding(20, 16, 20, 16)
             };
 
+            TableLayoutPanel layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 2,
+                BackColor = CardBack
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120F));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
+
             Label chip = new Label
             {
-                AutoSize = false,
-                Size = new Size(104, 26),
-                Location = new Point(0, 2),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 2, 0, 2),
                 TextAlign = ContentAlignment.MiddleCenter,
                 RightToLeft = RightToLeft.No,
+                AutoSize = false,
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
                 Text = result.Installed ? "متثبت" : "مش متثبت"
             };
@@ -284,34 +301,35 @@ namespace IcsDesktopSetup
 
             Label title = new Label
             {
-                AutoSize = false,
-                Location = new Point(116, 0),
-                Size = new Size(560, 26),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(12, 0, 0, 0),
                 Text = result.Title,
                 TextAlign = ContentAlignment.MiddleRight,
                 RightToLeft = RightToLeft.No,
+                AutoSize = false,
                 Font = new Font("Segoe UI", 11F, FontStyle.Bold),
                 ForeColor = TextDark
             };
 
             Label evidence = new Label
             {
-                AutoSize = false,
-                Location = new Point(116, 28),
-                Size = new Size(560, 20),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(12, 0, 0, 0),
                 Text = result.Evidence,
                 TextAlign = ContentAlignment.MiddleRight,
                 RightToLeft = RightToLeft.No,
+                AutoSize = false,
                 Font = new Font("Segoe UI", 8.5F),
                 ForeColor = TextMuted,
                 AutoEllipsis = true
             };
 
-            card.Controls.Add(title);
-            card.Controls.Add(evidence);
-            card.Controls.Add(chip);
+            layout.Controls.Add(chip, 0, 0);
+            layout.SetRowSpan(chip, 2);
+            layout.Controls.Add(title, 1, 0);
+            layout.Controls.Add(evidence, 1, 1);
+
+            card.Controls.Add(layout);
             return card;
         }
 
