@@ -10,16 +10,21 @@ namespace IcsDesktopSetup
 {
     public partial class MainForm : Form
     {
-        private static readonly Color PageBack = Color.FromArgb(245, 247, 250);
-        private static readonly Color CardBack = Color.White;
-        private static readonly Color BorderColor = Color.FromArgb(226, 232, 240);
+        private static readonly Color PageBack = Color.White;
+        private static readonly Color CardBack = Color.FromArgb(247, 249, 252);
         private static readonly Color TextDark = Color.FromArgb(15, 23, 42);
         private static readonly Color TextMuted = Color.FromArgb(100, 116, 139);
         private static readonly Color Primary = Color.FromArgb(37, 99, 235);
+        private static readonly Font TitleFont = new Font("Segoe UI", 18F, FontStyle.Bold);
+        private static readonly Font SubtitleFont = new Font("Segoe UI", 9.5F);
+        private static readonly Font CardTitleFont = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+        private static readonly Font EvidenceFont = new Font("Segoe UI", 8.5F);
+        private static readonly Font ChipFont = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+        private static readonly Font ButtonFont = new Font("Segoe UI", 10F, FontStyle.Bold);
 
-        private readonly TableLayoutPanel _cards = new TableLayoutPanel();
+        private readonly Panel _cardOne = new Panel();
+        private readonly Panel _cardTwo = new Panel();
         private readonly Label _statusLabel = new Label();
-        private readonly Panel _folderRow = new Panel();
         private readonly TextBox _folderBox = new TextBox();
         private readonly Button _browseButton = new Button();
         private readonly TextBox _log = new TextBox();
@@ -61,281 +66,151 @@ namespace IcsDesktopSetup
 
             Text = "ICS Desktop Setup — فحص متطلبات Office";
             StartPosition = FormStartPosition.CenterScreen;
-            MinimumSize = new Size(820, 620);
-            ClientSize = new Size(900, 660);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
+            MaximizeBox = false;
+            ClientSize = new Size(900, 560);
             BackColor = PageBack;
-            Font = new Font("Segoe UI", 9F);
-            RightToLeft = RightToLeft.Yes;
+            RightToLeft = RightToLeft.No;
+            Font = SubtitleFont;
 
-            TableLayoutPanel root = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 6,
-                BackColor = PageBack,
-                Padding = new Padding(32, 24, 32, 24)
-            };
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 96F));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 216F));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 64F));
+            Controls.Add(MakeText("فحص متطلبات Office", TitleFont, TextDark, 860, 24, 700));
+            Controls.Add(MakeText("البرنامج بيتأكد من مكوّنات Office اللي قوائم برامج VB6 محتاجاها.", SubtitleFont, TextMuted, 860, 62, 700));
 
-            root.Controls.Add(BuildHeader(), 0, 0);
+            BuildCard(_cardOne, 110);
+            BuildCard(_cardTwo, 214);
+            Controls.Add(_cardOne);
+            Controls.Add(_cardTwo);
 
-            _cards.Dock = DockStyle.Fill;
-            _cards.ColumnCount = 1;
-            _cards.RowCount = 2;
-            _cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            _cards.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-            _cards.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-            root.Controls.Add(_cards, 0, 1);
-
-            _statusLabel.Dock = DockStyle.Fill;
+            _statusLabel.AutoSize = true;
+            _statusLabel.RightToLeft = RightToLeft.Yes;
             _statusLabel.TextAlign = ContentAlignment.MiddleRight;
-            _statusLabel.RightToLeft = RightToLeft.No;
-            _statusLabel.AutoSize = false;
-            _statusLabel.Font = new Font("Segoe UI", 9.5F);
+            _statusLabel.Font = SubtitleFont;
             _statusLabel.ForeColor = TextMuted;
-            root.Controls.Add(_statusLabel, 0, 2);
+            _statusLabel.Text = string.Empty;
+            _statusLabel.Location = new Point(40, 322);
+            Controls.Add(_statusLabel);
 
-            BuildFolderRow();
-            root.Controls.Add(_folderRow, 0, 3);
+            _folderBox.Location = new Point(176, 358);
+            _folderBox.Size = new Size(684, 26);
+            _folderBox.BorderStyle = BorderStyle.FixedSingle;
+            _folderBox.ReadOnly = true;
+            _folderBox.BackColor = Color.FromArgb(248, 250, 252);
+            _folderBox.Font = SubtitleFont;
+            _folderBox.TabStop = false;
+            Controls.Add(_folderBox);
 
-            _log.Dock = DockStyle.Fill;
+            _browseButton.Text = "استعراض...";
+            _browseButton.Location = new Point(40, 354);
+            _browseButton.Size = new Size(124, 32);
+            _browseButton.FlatStyle = FlatStyle.Flat;
+            _browseButton.FlatAppearance.BorderSize = 1;
+            _browseButton.BackColor = Color.White;
+            _browseButton.ForeColor = TextDark;
+            _browseButton.Font = SubtitleFont;
+            _browseButton.Cursor = Cursors.Hand;
+            _browseButton.Click += BrowseOffice_Click;
+            Controls.Add(_browseButton);
+
+            _log.Location = new Point(40, 400);
+            _log.Size = new Size(820, 62);
             _log.Multiline = true;
             _log.ReadOnly = true;
             _log.ScrollBars = ScrollBars.Vertical;
             _log.BorderStyle = BorderStyle.FixedSingle;
-            _log.BackColor = CardBack;
-            _log.Font = new Font("Segoe UI", 8.5F);
-            _log.RightToLeft = RightToLeft.No;
+            _log.BackColor = Color.FromArgb(248, 250, 252);
+            _log.Font = EvidenceFont;
             _log.Visible = false;
-            root.Controls.Add(_log, 0, 4);
+            Controls.Add(_log);
 
-            root.Controls.Add(BuildFooter(), 0, 5);
+            _installButton.Text = "ثبّت الناقص";
+            _installButton.Location = new Point(660, 486);
+            _installButton.Size = new Size(200, 42);
+            _installButton.FlatStyle = FlatStyle.Flat;
+            _installButton.FlatAppearance.BorderSize = 0;
+            _installButton.BackColor = Primary;
+            _installButton.ForeColor = Color.White;
+            _installButton.Font = ButtonFont;
+            _installButton.Cursor = Cursors.Hand;
+            _installButton.Click += Install_Click;
+            Controls.Add(_installButton);
 
-            Controls.Add(root);
-            DisableMirroring(root);
+            _refreshButton.Text = "إعادة الفحص";
+            _refreshButton.Location = new Point(40, 486);
+            _refreshButton.Size = new Size(150, 42);
+            _refreshButton.FlatStyle = FlatStyle.Flat;
+            _refreshButton.FlatAppearance.BorderSize = 1;
+            _refreshButton.BackColor = Color.White;
+            _refreshButton.ForeColor = TextDark;
+            _refreshButton.Font = SubtitleFont;
+            _refreshButton.Cursor = Cursors.Hand;
+            _refreshButton.Click += (sender, e) => RefreshChecks();
+            Controls.Add(_refreshButton);
 
             ResumeLayout(true);
         }
 
-        private Control BuildHeader()
+        private void BuildCard(Panel card, int top)
         {
-            TableLayoutPanel header = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = PageBack,
-                ColumnCount = 1,
-                RowCount = 3
-            };
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            header.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
-            header.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
-            header.RowStyles.Add(new RowStyle(SizeType.Absolute, 22F));
-
-            Panel badge = new Panel { Dock = DockStyle.Left, Size = new Size(44, 26), BackColor = Primary };
-            Label badgeText = new Label
-            {
-                Dock = DockStyle.Fill,
-                Text = "ICS",
-                TextAlign = ContentAlignment.MiddleCenter,
-                RightToLeft = RightToLeft.No,
-                AutoSize = false,
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold)
-            };
-            badge.Controls.Add(badgeText);
-
-            Label title = new Label
-            {
-                Dock = DockStyle.Fill,
-                Text = "فحص متطلبات Office",
-                TextAlign = ContentAlignment.MiddleRight,
-                RightToLeft = RightToLeft.No,
-                AutoSize = false,
-                Font = new Font("Segoe UI", 20F, FontStyle.Bold),
-                ForeColor = TextDark
-            };
-
-            Label subtitle = new Label
-            {
-                Dock = DockStyle.Fill,
-                Text = "البرنامج بيتأكد من مكوّنات Office اللي قوائم برامج VB6 محتاجاها.",
-                TextAlign = ContentAlignment.MiddleRight,
-                RightToLeft = RightToLeft.No,
-                AutoSize = false,
-                Font = new Font("Segoe UI", 9.5F),
-                ForeColor = TextMuted
-            };
-
-            header.Controls.Add(badge, 0, 0);
-            header.Controls.Add(title, 0, 1);
-            header.Controls.Add(subtitle, 0, 2);
-            return header;
+            card.Location = new Point(40, top);
+            card.Size = new Size(820, 92);
+            card.BackColor = CardBack;
+            card.Controls.Clear();
         }
 
-        private void BuildFolderRow()
+        private static Label MakeText(string text, Font font, Color color, int rightEdge, int top, int maxWidth)
         {
-            _folderRow.Dock = DockStyle.Fill;
-            _folderRow.BackColor = PageBack;
-            _folderRow.Visible = false;
-
             Label label = new Label
             {
-                AutoSize = false,
-                Location = new Point(0, 8),
-                Size = new Size(150, 26),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Text = "مجلد Office:",
+                AutoSize = true,
+                RightToLeft = RightToLeft.Yes,
                 TextAlign = ContentAlignment.MiddleRight,
-                RightToLeft = RightToLeft.No,
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                ForeColor = TextDark
+                Font = font,
+                ForeColor = color,
+                Text = text,
+                MaximumSize = new Size(maxWidth, 0)
             };
 
-            _browseButton.Text = "استعراض...";
-            _browseButton.AutoSize = false;
-            _browseButton.Size = new Size(120, 30);
-            _browseButton.Location = new Point(0, 6);
-            _browseButton.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-            StyleSecondaryButton(_browseButton);
-            _browseButton.Click += BrowseOffice_Click;
-
-            _folderBox.AutoSize = false;
-            _folderBox.Location = new Point(128, 8);
-            _folderBox.Size = new Size(558, 26);
-            _folderBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            _folderBox.BorderStyle = BorderStyle.FixedSingle;
-            _folderBox.ReadOnly = true;
-            _folderBox.BackColor = CardBack;
-            _folderBox.Font = new Font("Segoe UI", 9F);
-            _folderBox.RightToLeft = RightToLeft.No;
-            _folderBox.TabStop = false;
-
-            _folderRow.Controls.Add(label);
-            _folderRow.Controls.Add(_folderBox);
-            _folderRow.Controls.Add(_browseButton);
-        }
-
-        private Control BuildFooter()
-        {
-            TableLayoutPanel footer = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1,
-                BackColor = PageBack
-            };
-            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 230F));
-
-            _refreshButton.Text = "إعادة الفحص";
-            _refreshButton.Dock = DockStyle.Left;
-            _refreshButton.Size = new Size(130, 36);
-            _refreshButton.Margin = new Padding(0, 12, 0, 0);
-            StyleSecondaryButton(_refreshButton);
-            _refreshButton.Click += (sender, e) => RefreshChecks();
-            footer.Controls.Add(_refreshButton, 0, 0);
-
-            _installButton.Text = "ثبّت الناقص";
-            _installButton.Dock = DockStyle.Fill;
-            _installButton.Margin = new Padding(0, 8, 0, 8);
-            StylePrimaryButton(_installButton);
-            _installButton.Click += Install_Click;
-            footer.Controls.Add(_installButton, 1, 0);
-
-            return footer;
+            Size preferred = label.GetPreferredSize(new Size(maxWidth, 0));
+            label.Size = preferred;
+            label.Location = new Point(Math.Max(0, rightEdge - preferred.Width), top);
+            return label;
         }
 
         private void RefreshChecks()
         {
             _results = OfficeCheck.Run();
-            _cards.Controls.Clear();
 
-            for (int index = 0; index < _results.Count; index++)
-            {
-                _cards.Controls.Add(BuildCard(_results[index]), 0, index);
-            }
+            FillCard(_cardOne, _results[0]);
+            FillCard(_cardTwo, _results[1]);
 
             UpdateState();
         }
 
-        private Control BuildCard(CheckResult result)
+        private void FillCard(Panel card, CheckResult result)
         {
-            Panel card = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = CardBack,
-                Margin = new Padding(0, 0, 0, 12),
-                Padding = new Padding(20, 16, 20, 16)
-            };
-
-            TableLayoutPanel layout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 2,
-                BackColor = CardBack
-            };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120F));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
+            card.Controls.Clear();
 
             Label chip = new Label
             {
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 2, 0, 2),
-                TextAlign = ContentAlignment.MiddleCenter,
-                RightToLeft = RightToLeft.No,
                 AutoSize = false,
-                Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+                Size = new Size(96, 26),
+                Location = new Point(card.Width - 116, 14),
+                TextAlign = ContentAlignment.MiddleCenter,
+                RightToLeft = RightToLeft.Yes,
+                Font = ChipFont,
                 Text = result.Installed ? "متثبت" : "مش متثبت"
             };
             chip.BackColor = result.Installed ? Color.FromArgb(220, 252, 231) : Color.FromArgb(254, 226, 226);
             chip.ForeColor = result.Installed ? Color.FromArgb(22, 101, 52) : Color.FromArgb(153, 27, 27);
+            card.Controls.Add(chip);
 
-            Label title = new Label
-            {
-                Dock = DockStyle.Fill,
-                Margin = new Padding(12, 0, 0, 0),
-                Text = result.Title,
-                TextAlign = ContentAlignment.MiddleRight,
-                RightToLeft = RightToLeft.No,
-                AutoSize = false,
-                Font = new Font("Segoe UI", 11F, FontStyle.Bold),
-                ForeColor = TextDark
-            };
-
-            Label evidence = new Label
-            {
-                Dock = DockStyle.Fill,
-                Margin = new Padding(12, 0, 0, 0),
-                Text = result.Evidence,
-                TextAlign = ContentAlignment.MiddleRight,
-                RightToLeft = RightToLeft.No,
-                AutoSize = false,
-                Font = new Font("Segoe UI", 8.5F),
-                ForeColor = TextMuted,
-                AutoEllipsis = true
-            };
-
-            layout.Controls.Add(chip, 0, 0);
-            layout.SetRowSpan(chip, 2);
-            layout.Controls.Add(title, 1, 0);
-            layout.Controls.Add(evidence, 1, 1);
-
-            card.Controls.Add(layout);
-            return card;
+            card.Controls.Add(MakeText(result.Title, CardTitleFont, TextDark, card.Width - 132, 12, 560));
+            card.Controls.Add(MakeText(result.Evidence, EvidenceFont, TextMuted, card.Width - 132, 42, 560));
         }
 
         private void UpdateState()
         {
-            if (_results.Count == 0)
+            if (_results.Count < 2)
             {
                 return;
             }
@@ -344,13 +219,16 @@ namespace IcsDesktopSetup
             bool toolsMissing = !_results[1].Installed;
             bool anythingMissing = sharedMissing || toolsMissing;
 
-            _folderRow.Visible = sharedMissing;
+            _browseButton.Visible = sharedMissing;
+            _folderBox.Visible = sharedMissing;
+
             if (sharedMissing && string.IsNullOrWhiteSpace(_officeFolder))
             {
-                _officeFolder = FindOfficeFolderNextToExe();
-                if (!string.IsNullOrWhiteSpace(_officeFolder))
+                string candidate = Path.Combine(AppContext.BaseDirectory, "Office");
+                if (OfficeInstaller.IsValidOfficeFolder(candidate))
                 {
-                    _folderBox.Text = _officeFolder;
+                    _officeFolder = candidate;
+                    _folderBox.Text = candidate;
                 }
             }
 
@@ -358,38 +236,36 @@ namespace IcsDesktopSetup
             _installButton.Text = _installing
                 ? "جاري التثبيت..."
                 : (sharedMissing ? "ثبّت الناقص" : "كل حاجة متثبتة");
-
             _refreshButton.Enabled = !_installing;
 
             if (!anythingMissing)
             {
-                _statusLabel.Text = "كل المكوّنات متثبتة على الجهاز، مفيش حاجة محتاجة تثبيت.";
-                _statusLabel.ForeColor = Color.FromArgb(22, 101, 52);
+                SetStatus("كل المكوّنات متثبتة على الجهاز، مفيش حاجة محتاجة تثبيت.", Color.FromArgb(22, 101, 52));
                 return;
             }
 
             if (sharedMissing && string.IsNullOrWhiteSpace(_officeFolder))
             {
-                _statusLabel.Text = "Office Shared Features ناقص. اختار مجلد Office (فيه setup.exe و install.xml) عشان تثبيته.";
-                _statusLabel.ForeColor = Color.FromArgb(153, 27, 27);
+                SetStatus("Office Shared Features ناقص. اختار مجلد Office (فيه setup.exe و install.xml) عشان تثبيته.", Color.FromArgb(153, 27, 27));
                 return;
             }
 
             if (sharedMissing)
             {
-                _statusLabel.Text = "Office Shared Features ناقص وجاهز للتثبيت من المجلد المختار.";
-                _statusLabel.ForeColor = Color.FromArgb(146, 64, 14);
+                SetStatus("Office Shared Features ناقص وجاهز للتثبيت من المجلد المختار.", Color.FromArgb(146, 64, 14));
                 return;
             }
 
-            _statusLabel.Text = "Office Shared Features متثبت. مكوّن Office Tools ناقص ومحتاج تثبيت Office منفصل.";
-            _statusLabel.ForeColor = Color.FromArgb(146, 64, 14);
+            SetStatus("Office Shared Features متثبت. Office 2010 Tools ناقص ومحتاج تثبيت Office منفصل.", Color.FromArgb(146, 64, 14));
         }
 
-        private static string? FindOfficeFolderNextToExe()
+        private void SetStatus(string text, Color color)
         {
-            string candidate = Path.Combine(AppContext.BaseDirectory, "Office");
-            return OfficeInstaller.IsValidOfficeFolder(candidate) ? candidate : null;
+            _statusLabel.Text = text;
+            _statusLabel.ForeColor = color;
+            Size preferred = _statusLabel.GetPreferredSize(new Size(820, 0));
+            _statusLabel.Size = preferred;
+            _statusLabel.Location = new Point(Math.Max(40, 860 - preferred.Width), 322);
         }
 
         private void BrowseOffice_Click(object? sender, EventArgs e)
@@ -502,27 +378,6 @@ namespace IcsDesktopSetup
             return "\"" + value + "\"";
         }
 
-        private void StylePrimaryButton(Button button)
-        {
-            button.FlatStyle = FlatStyle.Flat;
-            button.FlatAppearance.BorderSize = 0;
-            button.BackColor = Primary;
-            button.ForeColor = Color.White;
-            button.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
-            button.Cursor = Cursors.Hand;
-        }
-
-        private void StyleSecondaryButton(Button button)
-        {
-            button.FlatStyle = FlatStyle.Flat;
-            button.FlatAppearance.BorderSize = 1;
-            button.FlatAppearance.BorderColor = BorderColor;
-            button.BackColor = CardBack;
-            button.ForeColor = TextDark;
-            button.Font = new Font("Segoe UI", 9F);
-            button.Cursor = Cursors.Hand;
-        }
-
         private void ShowInfo(string message, MessageBoxIcon icon)
         {
             MessageBox.Show(
@@ -532,24 +387,6 @@ namespace IcsDesktopSetup
                 icon,
                 MessageBoxDefaultButton.Button1,
                 MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign);
-        }
-
-        private static void DisableMirroring(Control parent)
-        {
-            foreach (Control child in parent.Controls)
-            {
-                if (child is TableLayoutPanel || child is Panel)
-                {
-                    child.RightToLeft = RightToLeft.No;
-                }
-
-                if (child is Label label && label.Dock != DockStyle.None)
-                {
-                    label.AutoSize = false;
-                }
-
-                DisableMirroring(child);
-            }
         }
     }
 }
