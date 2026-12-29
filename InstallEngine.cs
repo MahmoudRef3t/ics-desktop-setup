@@ -22,6 +22,8 @@ namespace IcsDesktopSetup
 
         public bool PinToTaskbar { get; set; } = true;
 
+        public string? OfficeFolderPath { get; set; }
+
         public string ToArgument()
         {
             return InstallOptionsText.ToArgument(this);
@@ -359,7 +361,7 @@ namespace IcsDesktopSetup
                 token.ThrowIfCancellationRequested();
                 if (item.Key == "office")
                 {
-                    if (!InstallOffice(result, log, token))
+                    if (!InstallOffice(options, result, log, token))
                     {
                         return false;
                     }
@@ -465,26 +467,24 @@ namespace IcsDesktopSetup
             }
         }
 
-        private static bool InstallOffice(InstallResult result, IProgress<string> log, CancellationToken token)
+        private static bool InstallOffice(InstallOptions options, InstallResult result, IProgress<string> log, CancellationToken token)
         {
-            string baseFolder = AppContext.BaseDirectory;
-            string[] candidates =
-            {
-                Path.Combine(baseFolder, "Office", "setup.exe"),
-                Path.Combine(baseFolder, "Office2010", "setup.exe"),
-                Path.Combine(baseFolder, "Office", "Office2010", "setup.exe")
-            };
+            string officeFolder = string.IsNullOrWhiteSpace(options.OfficeFolderPath)
+                ? Path.Combine(AppContext.BaseDirectory, "Office")
+                : options.OfficeFolderPath!;
 
-            string? setup = candidates.FirstOrDefault(File.Exists);
+            string? setup = File.Exists(Path.Combine(officeFolder, "setup.exe"))
+                ? Path.Combine(officeFolder, "setup.exe")
+                : null;
             if (string.IsNullOrEmpty(setup))
             {
-                string warning = "مفيش Office setup.exe جنب السيتاب (المتوقع: Office\\setup.exe)، ومش هينفع أثبت Office Shared Features، فالتثبيت وقف.";
+                string warning = "مفيش Office setup.exe في " + officeFolder + "، ومش هينفع أثبت Office Shared Features، فالتثبيت وقف.";
                 result.Warnings.Add(warning);
                 log.Report(warning);
                 return false;
             }
 
-            string config = Path.Combine(baseFolder, "Office", "install.xml");
+            string config = Path.Combine(officeFolder, "install.xml");
             if (!File.Exists(config))
             {
                 string warning = "ملف Office\\install.xml مش موجود جنب السيتاب، فالتثبيت وقف.";
@@ -502,7 +502,7 @@ namespace IcsDesktopSetup
                     Arguments = "/config \"" + config + "\"",
                     UseShellExecute = false,
                     CreateNoWindow = true,
-                    WorkingDirectory = Path.GetDirectoryName(setup!) ?? baseFolder
+                    WorkingDirectory = Path.GetDirectoryName(setup!) ?? officeFolder
                 };
 
                 using Process? process = Process.Start(startInfo);
