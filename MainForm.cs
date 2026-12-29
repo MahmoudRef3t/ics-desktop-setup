@@ -33,26 +33,30 @@ namespace IcsDesktopSetup
         private static readonly Color UnknownPillText = ColorTranslator.FromHtml("#475569");
         private static readonly Color UnknownCircle = ColorTranslator.FromHtml("#94A3B8");
 
-        private static readonly Font HeaderFont = new Font("Segoe UI", 12.5F, FontStyle.Bold);
-        private static readonly Font CountFont = new Font("Segoe UI", 9F);
-        private static readonly Font NameFont = new Font("Segoe UI", 11F, FontStyle.Bold);
-        private static readonly Font EvidenceFont = new Font("Segoe UI", 8.5F);
-        private static readonly Font LinkFont = new Font("Segoe UI", 8.5F, FontStyle.Underline);
-        private static readonly Font PillFont = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-        private static readonly Font ButtonFont = new Font("Segoe UI", 10F, FontStyle.Bold);
-        private static readonly Font QuietFont = new Font("Segoe UI", 11.5F);
+        private Font HeaderFont = new Font("Segoe UI", 12.5F, FontStyle.Bold);
+        private Font CountFont = new Font("Segoe UI", 9F);
+        private Font NameFont = new Font("Segoe UI", 11F, FontStyle.Bold);
+        private Font EvidenceFont = new Font("Segoe UI", 8.5F);
+        private Font LinkFont = new Font("Segoe UI", 8.5F, FontStyle.Underline);
+        private Font PillFont = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+        private Font ButtonFont = new Font("Segoe UI", 10F, FontStyle.Bold);
+        private Font QuietFont = new Font("Segoe UI", 11.5F);
 
-        private const int Margin = 24;
-        private const int SurfaceLeft = 24;
-        private const int SurfaceTop = 20;
-        private const int SurfaceWidth = 852;
-        private const int HeaderHeight = 56;
-        private const int GlyphSize = 28;
-        private const int TextRight = SurfaceWidth - 68;
-        private const int RowTextWidth = SurfaceWidth - Margin - 68;
-        private const int MinRowHeight = 76;
+        private float _layoutScale = 1F;
+        private float _fontScale = 1F;
+        private int Margin;
+        private int SurfaceLeft;
+        private int SurfaceTop;
+        private int SurfaceWidth;
+        private int HeaderHeight;
+        private int GlyphSize;
+        private int TextRight;
+        private int RowTextWidth;
+        private int MinRowHeight;
 
         public static bool DemoLong { get; set; }
+
+        public static bool DemoDpi { get; set; }
 
         private sealed class Anim
         {
@@ -96,6 +100,9 @@ namespace IcsDesktopSetup
         private readonly int[] _pillTop = new int[2];
         private readonly int[] _glyphTop = new int[2];
         private readonly int[] _glyphLeft = new int[2];
+        private readonly int[] _pillW = new int[2];
+        private readonly int[] _pillH = new int[2];
+        private readonly int[] _glyphS = new int[2];
         private readonly string[] _glyphChar = { string.Empty, string.Empty };
         private readonly Color[] _lastPillFill = { Color.Empty, Color.Empty };
         private readonly Color[] _lastGlyphFill = { Color.Empty, Color.Empty };
@@ -144,9 +151,41 @@ namespace IcsDesktopSetup
             await RunInstallAsync();
         }
 
+        private int S(int value)
+        {
+            return (int)Math.Round(value * _layoutScale);
+        }
+
         private void BuildUi()
         {
             SuspendLayout();
+
+            _layoutScale = (DeviceDpi / 96F) * (DemoDpi ? 1.5F : 1F);
+            _fontScale = DemoDpi ? 1.5F : 1F;
+
+            Margin = S(24);
+            SurfaceLeft = S(24);
+            SurfaceTop = S(20);
+            SurfaceWidth = S(852);
+            HeaderHeight = S(56);
+            GlyphSize = S(28);
+            TextRight = SurfaceWidth - S(68);
+            RowTextWidth = SurfaceWidth - Margin - S(68);
+            MinRowHeight = S(76);
+
+            if (_fontScale != 1F)
+            {
+                HeaderFont = new Font("Segoe UI", 12.5F * _fontScale, FontStyle.Bold);
+                CountFont = new Font("Segoe UI", 9F * _fontScale);
+                NameFont = new Font("Segoe UI", 11F * _fontScale, FontStyle.Bold);
+                EvidenceFont = new Font("Segoe UI", 8.5F * _fontScale);
+                LinkFont = new Font("Segoe UI", 8.5F * _fontScale, FontStyle.Underline);
+                PillFont = new Font("Segoe UI", 8.5F * _fontScale, FontStyle.Bold);
+                ButtonFont = new Font("Segoe UI", 10F * _fontScale, FontStyle.Bold);
+                QuietFont = new Font("Segoe UI", 11.5F * _fontScale);
+            }
+
+            AutoScaleMode = AutoScaleMode.None;
 
             Text = "ICS Desktop Setup - متطلبات Office";
             StartPosition = FormStartPosition.CenterScreen;
@@ -154,13 +193,13 @@ namespace IcsDesktopSetup
             MaximizeBox = false;
             MinimumSize = Size.Empty;
             MaximumSize = Size.Empty;
-            ClientSize = new Size(900, 320);
+            ClientSize = new Size(S(900), S(320));
             BackColor = PageBack;
             RightToLeft = RightToLeft.No;
             Font = CountFont;
 
             _surface.Location = new Point(SurfaceLeft, SurfaceTop);
-            _surface.Size = new Size(SurfaceWidth, 300);
+            _surface.Size = new Size(SurfaceWidth, S(300));
             _surface.BackColor = SurfaceBack;
             Controls.Add(_surface);
 
@@ -181,7 +220,7 @@ namespace IcsDesktopSetup
                 Location = new Point(24, 15)
             };
             _surface.Controls.Add(header);
-            header.Location = new Point(TextRight - header.PreferredWidth, 15);
+            header.Location = new Point(TextRight - header.PreferredWidth, S(15));
 
             _countLabel.AutoSize = true;
             _countLabel.RightToLeft = RightToLeft.Yes;
@@ -189,13 +228,13 @@ namespace IcsDesktopSetup
             _countLabel.Font = CountFont;
             _countLabel.ForeColor = TextMuted;
             _countLabel.Text = string.Empty;
-            _countLabel.Location = new Point(Margin, 20);
+            _countLabel.Location = new Point(Margin, S(20));
             _surface.Controls.Add(_countLabel);
 
             _spinner.Style = ProgressBarStyle.Marquee;
             _spinner.MarqueeAnimationSpeed = 30;
-            _spinner.Location = new Point(Margin, 26);
-            _spinner.Size = new Size(130, 8);
+            _spinner.Location = new Point(Margin, S(26));
+            _spinner.Size = new Size(S(130), S(8));
             _spinner.Visible = false;
             _surface.Controls.Add(_spinner);
 
@@ -213,7 +252,7 @@ namespace IcsDesktopSetup
             _surface.Controls.Add(_rowLine);
 
             _log.Location = new Point(Margin, 252);
-            _log.Size = new Size(SurfaceWidth, 56);
+            _log.Size = new Size(SurfaceWidth, S(56));
             _log.Multiline = true;
             _log.ReadOnly = true;
             _log.ScrollBars = ScrollBars.Vertical;
@@ -226,8 +265,8 @@ namespace IcsDesktopSetup
             _installButton.Text = "ثبّت الناقص";
             _installButton.AutoSize = true;
             _installButton.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            _installButton.Padding = new Padding(22, 8, 22, 8);
-            _installButton.MinimumSize = new Size(150, 44);
+            _installButton.Padding = new Padding(S(22), S(8), S(22), S(8));
+            _installButton.MinimumSize = new Size(S(150), S(44));
             _installButton.FlatStyle = FlatStyle.Flat;
             _installButton.FlatAppearance.BorderSize = 0;
             _installButton.BackColor = Primary;
@@ -240,8 +279,8 @@ namespace IcsDesktopSetup
             _refreshButton.Text = "إعادة الفحص";
             _refreshButton.AutoSize = true;
             _refreshButton.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            _refreshButton.Padding = new Padding(16, 8, 16, 8);
-            _refreshButton.MinimumSize = new Size(120, 44);
+            _refreshButton.Padding = new Padding(S(16), S(8), S(16), S(8));
+            _refreshButton.MinimumSize = new Size(S(120), S(44));
             _refreshButton.FlatStyle = FlatStyle.Flat;
             _refreshButton.FlatAppearance.BorderSize = 0;
             _refreshButton.BackColor = PageBack;
@@ -261,7 +300,7 @@ namespace IcsDesktopSetup
             Label pill = new Label
             {
                 AutoSize = false,
-                Size = new Size(88, 30),
+                Size = new Size(10, 10),
                 TextAlign = ContentAlignment.MiddleCenter,
                 ImageAlign = ContentAlignment.MiddleCenter,
                 RightToLeft = RightToLeft.Yes,
@@ -284,6 +323,7 @@ namespace IcsDesktopSetup
             _surface.Controls.Add(glyph);
             _glyphs[index] = glyph;
             _glyphLeft[index] = SurfaceWidth - Margin - GlyphSize;
+            _glyphS[index] = GlyphSize;
 
             Label name = MakeRowLabel(NameFont, TextDark);
             _surface.Controls.Add(name);
@@ -554,7 +594,9 @@ namespace IcsDesktopSetup
             Color pillText = Blend(pillFore, SurfaceBack, dim);
             Color circleFill = Blend(circle, SurfaceBack, dim);
 
-            if (pillFill != _lastPillFill[index] || _pills[index].Image == null)
+            Bitmap? existingPill = _pills[index].Image as Bitmap;
+            if (pillFill != _lastPillFill[index] || existingPill == null
+                || existingPill.Width != _pills[index].Width || existingPill.Height != _pills[index].Height)
             {
                 Bitmap? oldPill = _pills[index].Image as Bitmap;
                 _pills[index].Image = MakePillImage(_pills[index].Width, _pills[index].Height, pillFill);
@@ -573,14 +615,14 @@ namespace IcsDesktopSetup
             _evidences[index].Location = new Point(Margin, _evidenceTop[index] + slide);
             _notes[index].Location = new Point(Margin, _noteTop[index] + slide);
 
-            int size = (int)Math.Round(GlyphSize * _glyphScale[index]);
-            if (size < 8)
+            int size = (int)Math.Round(_glyphS[index] * _glyphScale[index]);
+            if (size < S(8))
             {
-                size = 8;
+                size = S(8);
             }
 
-            int centerX = _glyphLeft[index] + (GlyphSize / 2);
-            int centerY = _glyphTop[index] + (GlyphSize / 2) + slide;
+            int centerX = _glyphLeft[index] + (_glyphS[index] / 2);
+            int centerY = _glyphTop[index] + (_glyphS[index] / 2) + slide;
             _glyphs[index].Size = new Size(size, size);
             _glyphs[index].Location = new Point(centerX - (size / 2), centerY - (size / 2));
 
@@ -614,18 +656,19 @@ namespace IcsDesktopSetup
                     ? 0
                     : TextRenderer.MeasureText(note.Text, EvidenceFont, new Size(RowTextWidth, 0), TextFormatFlags.WordBreak).Height;
 
-                int height = 14 + nameHeight + 6 + evidenceHeight + (noteHeight > 0 ? 4 + noteHeight : 0) + 14;
-                if (height < MinRowHeight)
+                int height = S(14) + nameHeight + S(6) + evidenceHeight + (noteHeight > 0 ? S(4) + noteHeight : 0) + S(14);
+                int minimum = Math.Max(MinRowHeight, _pillH[i] + S(20));
+                if (height < minimum)
                 {
-                    height = MinRowHeight;
+                    height = minimum;
                 }
 
                 _rowHeight[i] = height;
-                _nameTop[i] = top + 14;
-                _evidenceTop[i] = _nameTop[i] + nameHeight + 6;
-                _noteTop[i] = _evidenceTop[i] + evidenceHeight + 4;
-                _pillTop[i] = top + ((height - 30) / 2);
-                _glyphTop[i] = top + ((height - GlyphSize) / 2);
+                _nameTop[i] = top + S(14);
+                _evidenceTop[i] = _nameTop[i] + nameHeight + S(6);
+                _noteTop[i] = _evidenceTop[i] + evidenceHeight + S(4);
+                _pillTop[i] = top + ((height - _pillH[i]) / 2);
+                _glyphTop[i] = top + ((height - _glyphS[i]) / 2);
 
                 name.Size = new Size(RowTextWidth, nameHeight);
                 name.Location = new Point(Margin, _nameTop[i]);
@@ -654,11 +697,11 @@ namespace IcsDesktopSetup
             _borders[3].Location = new Point(SurfaceLeft + SurfaceWidth - 1, SurfaceTop);
             _borders[3].Size = new Size(1, surfaceHeight);
 
-            int contentBottom = SurfaceTop + surfaceHeight + 22;
+            int contentBottom = SurfaceTop + surfaceHeight + S(22);
             _log.Location = new Point(Margin, contentBottom);
 
-            int clientHeight = contentBottom + (_log.Visible ? _log.Height + 12 : 0) + _installButton.Height + Margin;
-            ClientSize = new Size(900, clientHeight);
+            int clientHeight = contentBottom + (_log.Visible ? _log.Height + S(12) : 0) + _installButton.Height + Margin;
+            ClientSize = new Size(S(900), clientHeight);
             LayoutBottomBar();
         }
 
@@ -727,6 +770,12 @@ namespace IcsDesktopSetup
             _colorT[index] = hadState ? 0 : 1;
 
             _pills[index].Text = result.Installed ? "متثبت" : "مش متثبت";
+            Size pillText = TextRenderer.MeasureText(_pills[index].Text, PillFont);
+            _pillW[index] = pillText.Width + S(28);
+            _pillH[index] = pillText.Height + S(12);
+            _pills[index].Size = new Size(_pillW[index], _pillH[index]);
+            _glyphS[index] = Math.Max(S(24), _pillH[index]);
+            _glyphLeft[index] = SurfaceWidth - Margin - _glyphS[index];
             _glyphChar[index] = result.Installed ? "check" : "!";
             Bitmap? oldGlyphImage = _glyphs[index].Image as Bitmap;
             _glyphs[index].Image = null;
@@ -782,7 +831,7 @@ namespace IcsDesktopSetup
             _countLabel.Text = "2 مكوّنات، " + (missing == 0 ? "كلها متثبتة" : missing == 1 ? "واحد ناقص" : "الاتنين ناقصين");
             Size countSize = _countLabel.GetPreferredSize(new Size(400, 0));
             _countLabel.Size = countSize;
-            _countLabel.Location = new Point(Margin, 20);
+            _countLabel.Location = new Point(Margin, S(20));
 
             _canInstall = !_installing && !_checking;
             _installButton.Text = _installing
