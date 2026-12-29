@@ -19,6 +19,8 @@ namespace IcsDesktopSetup
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
+            MainForm.DemoLong = HasFlag(args, "--demo-long");
+
             string? screenshotPath = ReadArgument(args, "--screenshot");
             if (!string.IsNullOrEmpty(screenshotPath))
             {
