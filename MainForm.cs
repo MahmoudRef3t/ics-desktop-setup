@@ -68,6 +68,8 @@ namespace IcsDesktopSetup
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
+            MinimumSize = Size.Empty;
+            MaximumSize = Size.Empty;
             ClientSize = new Size(900, 470);
             BackColor = PageBack;
             RightToLeft = RightToLeft.No;
