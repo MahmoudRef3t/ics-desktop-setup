@@ -169,7 +169,12 @@ namespace IcsDesktopSetup
             RegisterComponents(targetFolder, options, result, log, progress, token);
 
             token.ThrowIfCancellationRequested();
-            InstallPrerequisites(requirements, options, result, log, progress, token);
+            if (!InstallPrerequisites(requirements, options, result, log, progress, token))
+            {
+                result.Success = false;
+                log.Report("التثبيت وقف قبل ما يخلص.");
+                return result;
+            }
 
             token.ThrowIfCancellationRequested();
             CreateShortcuts(targetFolder, options, result, log, progress, token);
@@ -317,7 +322,7 @@ namespace IcsDesktopSetup
             return Path.Combine(windows, "System32", "regsvr32.exe");
         }
 
-        private static void InstallPrerequisites(
+        private static bool InstallPrerequisites(
             IReadOnlyList<RequirementItem> requirements,
             InstallOptions options,
             InstallResult result,
@@ -333,14 +338,14 @@ namespace IcsDesktopSetup
             {
                 log.Report("مفيش متطلبات محتاجة تثبيت.");
                 progress.Report(75);
-                return;
+                return true;
             }
 
             if (!options.InstallMissingPrerequisites)
             {
                 log.Report("تثبيت المتطلبات متوقف من الخيارات، تم تخطيه.");
                 progress.Report(75);
-                return;
+                return true;
             }
 
             int index = 0;
@@ -349,7 +354,10 @@ namespace IcsDesktopSetup
                 token.ThrowIfCancellationRequested();
                 if (item.Key == "office")
                 {
-                    InstallOffice(result, log, token);
+                    if (!InstallOffice(result, log, token))
+                    {
+                        return false;
+                    }
                 }
                 else
                 {
@@ -361,9 +369,11 @@ namespace IcsDesktopSetup
                 index++;
                 progress.Report(60 + (int)(15.0 * index / pending.Count));
             }
+
+            return true;
         }
 
-        private static void InstallOffice(InstallResult result, IProgress<string> log, CancellationToken token)
+        private static bool InstallOffice(InstallResult result, IProgress<string> log, CancellationToken token)
         {
             string baseFolder = AppContext.BaseDirectory;
             string[] candidates =
@@ -376,19 +386,19 @@ namespace IcsDesktopSetup
             string? setup = candidates.FirstOrDefault(File.Exists);
             if (string.IsNullOrEmpty(setup))
             {
-                string warning = "مفيش Office setup.exe جنب السيتاب (المتوقع: Office\\setup.exe)، فخطوة تثبيت Office اتخطت.";
+                string warning = "مفيش Office setup.exe جنب السيتاب (المتوقع: Office\\setup.exe)، ومش هينفع أثبت Office Shared Features، فالتثبيت وقف.";
                 result.Warnings.Add(warning);
                 log.Report(warning);
-                return;
+                return false;
             }
 
             string config = Path.Combine(baseFolder, "Office", "install.xml");
             if (!File.Exists(config))
             {
-                string warning = "ملف Office\\install.xml مش موجود جنب السيتاب، فخطوة تثبيت Office اتخطت.";
+                string warning = "ملف Office\\install.xml مش موجود جنب السيتاب، فالتثبيت وقف.";
                 result.Warnings.Add(warning);
                 log.Report(warning);
-                return;
+                return false;
             }
 
             log.Report("تثبيت Office 2010 Shared Features + Tools بصامت...");
@@ -414,13 +424,14 @@ namespace IcsDesktopSetup
 
                 if (process.ExitCode == 0 || process.ExitCode == 3010)
                 {
-                    log.Report("تم تثبيت Office (كود " + process.ExitCode.ToString() + ").");
+                    log.Report("Office setup خلص (كود " + process.ExitCode.ToString() + ").");
                 }
                 else
                 {
-                    string warning = "Office setup رجع بكود " + process.ExitCode.ToString() + "، راجع اللوج بتاعه.";
+                    string warning = "Office setup رجع بكود " + process.ExitCode.ToString() + "، فالتثبيت وقف. راجع اللوج بتاعه.";
                     result.Warnings.Add(warning);
                     log.Report(warning);
+                    return false;
                 }
             }
             catch (Exception ex)
@@ -428,7 +439,32 @@ namespace IcsDesktopSetup
                 string warning = "فشل تثبيت Office: " + ex.Message;
                 result.Warnings.Add(warning);
                 log.Report(warning);
+                return false;
             }
+
+            return VerifyMsoDll(result, log, token);
+        }
+
+        private static bool VerifyMsoDll(InstallResult result, IProgress<string> log, CancellationToken token)
+        {
+            for (int attempt = 0; attempt < 15; attempt++)
+            {
+                token.ThrowIfCancellationRequested();
+
+                if (PrerequisiteChecker.MsoDllPath() != null)
+                {
+                    log.Report("اتأكدت إن mso.dll موجود بعد التثبيت.");
+                    return true;
+                }
+
+                System.Threading.Thread.Sleep(2000);
+            }
+
+            string failure = "Office setup خلص بس mso.dll مش موجود في " + PrerequisiteChecker.MsoDllExpectedPath() +
+                             "، فالتثبيت وقف. راجع إن الـconfig سطّب Office Shared Features.";
+            result.Warnings.Add(failure);
+            log.Report(failure);
+            return false;
         }
 
         private static void CreateShortcuts(

@@ -621,7 +621,7 @@ namespace IcsDesktopSetup
             foreach (RequirementItem item in _items)
             {
                 _checklistRows.RowCount = index + 1;
-                _checklistRows.RowStyles.Add(new RowStyle(SizeType.Absolute, 58F));
+                _checklistRows.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));
                 _checklistRows.Controls.Add(BuildRequirementRow(item), 0, index);
                 index++;
             }
@@ -633,13 +633,24 @@ namespace IcsDesktopSetup
 
         private Control BuildRequirementRow(RequirementItem item)
         {
-            Panel row = new Panel { Dock = DockStyle.Fill, BackColor = CardBack, Margin = new Padding(0) };
+            TableLayoutPanel row = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = CardBack,
+                ColumnCount = 2,
+                RowCount = 2,
+                Margin = new Padding(0, 0, 0, 6),
+                Padding = new Padding(0)
+            };
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96F));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            row.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
+            row.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
 
             Label chip = new Label
             {
-                AutoSize = false,
-                Size = new Size(94, 24),
-                Location = new Point(0, 16),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 2, 0, 2),
                 TextAlign = ContentAlignment.MiddleCenter,
                 RightToLeft = RightToLeft.No,
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
@@ -649,34 +660,32 @@ namespace IcsDesktopSetup
 
             Label title = new Label
             {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(6, 0, 0, 0),
                 Text = item.Title,
-                Location = new Point(104, 8),
-                Size = new Size(250, 20),
                 TextAlign = ContentAlignment.MiddleRight,
                 RightToLeft = RightToLeft.No,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
                 ForeColor = TextDark,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+                AutoEllipsis = true
             };
 
             Label detail = new Label
             {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(6, 0, 0, 0),
                 Text = item.Detail,
-                Location = new Point(104, 28),
-                Size = new Size(250, 18),
                 TextAlign = ContentAlignment.MiddleRight,
                 RightToLeft = RightToLeft.No,
                 Font = new Font("Segoe UI", 8.5F),
                 ForeColor = TextMuted,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+                AutoEllipsis = true
             };
 
-            Panel separator = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Color.FromArgb(241, 245, 249) };
-
-            row.Controls.Add(title);
-            row.Controls.Add(detail);
-            row.Controls.Add(chip);
-            row.Controls.Add(separator);
+            row.Controls.Add(chip, 0, 0);
+            row.SetRowSpan(chip, 2);
+            row.Controls.Add(title, 1, 0);
+            row.Controls.Add(detail, 1, 1);
             return row;
         }
 
@@ -845,34 +854,69 @@ namespace IcsDesktopSetup
                 return;
             }
 
+            if (!ValidatePaths())
+            {
+                return;
+            }
+
+            if (!Elevation.IsElevated())
+            {
+                RelaunchElevated();
+                return;
+            }
+
+            await RunInstallAsync();
+        }
+
+        public async void StartInstallFromArguments()
+        {
+            if (!ValidatePaths())
+            {
+                return;
+            }
+
+            await RunInstallAsync();
+        }
+
+        public void ApplyOptions(InstallOptions options)
+        {
+            _chkDesktop.Checked = options.DesktopShortcut;
+            _chkStartMenu.Checked = options.StartMenuShortcut;
+            _chkRegister.Checked = options.RegisterComponents;
+            _chkPrereq.Checked = options.InstallMissingPrerequisites;
+            _chkLaunch.Checked = options.LaunchAfterInstall;
+            _chkPin.Checked = options.PinToTaskbar;
+        }
+
+        private bool ValidatePaths()
+        {
             string source = _txtSource.Text.Trim();
             string target = _txtTarget.Text.Trim();
 
             if (!Directory.Exists(source))
             {
                 ShowWarning("مجلد البرنامج مش موجود. اختار المجلد اللي فيه الملفات المبنية.");
-                return;
+                return false;
             }
 
             if (target.Length == 0)
             {
                 ShowWarning("اختار مكان التثبيت الأول.");
-                return;
+                return false;
             }
 
             if (target.StartsWith(source, StringComparison.OrdinalIgnoreCase))
             {
                 ShowWarning("مكان التثبيت جوه مجلد البرنامج نفسه. اختار مكان تاني.");
-                return;
+                return false;
             }
 
-            if (_probe == null)
-            {
-                _probe = await Task.Run(() => PrerequisiteChecker.Probe(source));
-                RefreshChecklist();
-            }
+            return true;
+        }
 
-            InstallOptions options = new InstallOptions
+        private InstallOptions CollectOptions()
+        {
+            return new InstallOptions
             {
                 DesktopShortcut = _chkDesktop.Checked,
                 StartMenuShortcut = _chkStartMenu.Checked,
@@ -881,6 +925,42 @@ namespace IcsDesktopSetup
                 LaunchAfterInstall = _chkLaunch.Checked,
                 PinToTaskbar = _chkPin.Checked
             };
+        }
+
+        private void RelaunchElevated()
+        {
+            string arguments =
+                "--elevated-install --source " + Quote(_txtSource.Text.Trim()) +
+                " --target " + Quote(_txtTarget.Text.Trim()) +
+                " --options " + Quote(CollectOptions().ToArgument());
+
+            string error;
+            if (Elevation.TryRelaunch(arguments, out error))
+            {
+                Close();
+                return;
+            }
+
+            ShowWarning("مقدرتش أبدأ التثبيت بصلاحيات مسؤول: " + error + "\n\nكل حاجة زي ما هي على الشاشة، ولو عايز تجرب تاني اضغط ابدأ التثبيت.");
+        }
+
+        private static string Quote(string value)
+        {
+            return "\"" + value + "\"";
+        }
+
+        private async Task RunInstallAsync()
+        {
+            string source = _txtSource.Text.Trim();
+            string target = _txtTarget.Text.Trim();
+
+            if (_probe == null)
+            {
+                _probe = await Task.Run(() => PrerequisiteChecker.Probe(source));
+                RefreshChecklist();
+            }
+
+            InstallOptions options = CollectOptions();
 
             _installing = true;
             _cts = new CancellationTokenSource();

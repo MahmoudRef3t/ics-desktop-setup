@@ -55,7 +55,7 @@ namespace IcsDesktopSetup
             {
                 Vb6Installed = FileExistsInSystem("msvbvm60.dll"),
                 AdoInstalled = FileExistsInSystem("msado15.dll"),
-                OfficeInstalled = KeyExistsInAnyView(@"SOFTWARE\Microsoft\Office\14.0\Common\InstallRoot"),
+                OfficeInstalled = MsoDllPath() != null,
                 AceInstalled = KeyExistsInAnyView(@"SOFTWARE\Classes\Microsoft.ACE.OLEDB.12.0")
                     || KeyExistsInAnyView(@"SOFTWARE\Microsoft\Office\14.0\Access Connectivity Engine\Engines\ACE"),
                 CrystalInstalled = FileExistsInSystem("craxdrt.dll") || CrystalKeyExists()
@@ -100,8 +100,8 @@ namespace IcsDesktopSetup
             items.Add(new RequirementItem
             {
                 Key = "office",
-                Title = "Office 2010 Shared Features",
-                Detail = "MSO.dll + Office Tools",
+                Title = "Office Shared Features (mso.dll)",
+                Detail = "mso.dll",
                 State = ResolveState(probe.OfficeRequired, probe.OfficeInstalled, allowAutoInstall),
                 Hint = probe.OfficeRequired && !probe.OfficeInstalled
                     ? "هيتثبت بصامت من Office\\install.xml، ومحتاج مفتاح ترخيص على كل جهاز."
@@ -146,6 +146,40 @@ namespace IcsDesktopSetup
             }
 
             return allowAutoInstall ? RequirementState.WillInstall : RequirementState.Missing;
+        }
+
+        public static string? MsoDllPath()
+        {
+            List<string> roots = new List<string>();
+
+            string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            if (!string.IsNullOrEmpty(programFiles))
+            {
+                roots.Add(Path.Combine(programFiles, "Common Files"));
+            }
+
+            string programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+            if (!string.IsNullOrEmpty(programFilesX86))
+            {
+                roots.Add(Path.Combine(programFilesX86, "Common Files"));
+            }
+
+            foreach (string root in roots)
+            {
+                string candidate = Path.Combine(root, "Microsoft Shared", "OFFICE14", "mso.dll");
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
+        }
+
+        public static string MsoDllExpectedPath()
+        {
+            string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            return Path.Combine(programFiles, "Common Files", "Microsoft Shared", "OFFICE14", "mso.dll");
         }
 
         private static bool FileExistsInSystem(string fileName)
