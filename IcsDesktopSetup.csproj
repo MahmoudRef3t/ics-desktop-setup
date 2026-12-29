@@ -8,10 +8,12 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>IcsDesktopSetup</RootNamespace>
     <AssemblyName>IcsDesktopSetup</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <NeutralLanguage>ar</NeutralLanguage>
     <SelfContained>false</SelfContained>
     <Platforms>AnyCPU</Platforms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup>

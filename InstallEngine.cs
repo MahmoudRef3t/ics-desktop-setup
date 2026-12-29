@@ -1,0 +1,501 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace IcsDesktopSetup
+{
+    public sealed class InstallOptions
+    {
+        public bool DesktopShortcut { get; set; } = true;
+
+        public bool StartMenuShortcut { get; set; } = true;
+
+        public bool RegisterComponents { get; set; } = true;
+
+        public bool InstallMissingPrerequisites { get; set; } = true;
+
+        public bool LaunchAfterInstall { get; set; }
+
+        public bool PinToTaskbar { get; set; } = true;
+    }
+
+    public sealed class InstallResult
+    {
+        public bool Success { get; set; }
+
+        public int FilesCopied { get; set; }
+
+        public int ComponentsRegistered { get; set; }
+
+        public int ComponentsFailed { get; set; }
+
+        public List<string> Warnings { get; } = new List<string>();
+    }
+
+    public static class InstallEngine
+    {
+        public static Task<InstallResult> RunAsync(
+            string sourceFolder,
+            string targetFolder,
+            InstallOptions options,
+            IReadOnlyList<RequirementItem> requirements,
+            IProgress<string> log,
+            IProgress<int> progress,
+            CancellationToken token)
+        {
+            return Task.Run(
+                () => Run(sourceFolder, targetFolder, options, requirements, log, progress, token),
+                token);
+        }
+
+        private static InstallResult Run(
+            string sourceFolder,
+            string targetFolder,
+            InstallOptions options,
+            IReadOnlyList<RequirementItem> requirements,
+            IProgress<string> log,
+            IProgress<int> progress,
+            CancellationToken token)
+        {
+            InstallResult result = new InstallResult();
+
+            log.Report("المصدر: " + sourceFolder);
+            log.Report("مكان التثبيت: " + targetFolder);
+            progress.Report(2);
+
+            if (!Directory.Exists(sourceFolder))
+            {
+                throw new DirectoryNotFoundException("مجلد البرنامج مش موجود: " + sourceFolder);
+            }
+
+            string[] files = Directory.GetFiles(sourceFolder, "*", SearchOption.AllDirectories);
+            if (files.Length == 0)
+            {
+                throw new InvalidOperationException("مجلد البرنامج فاضي، مفيش ملفات تنسخ.");
+            }
+
+            token.ThrowIfCancellationRequested();
+            CopyFiles(sourceFolder, targetFolder, files, result, log, progress, token);
+
+            token.ThrowIfCancellationRequested();
+            RegisterComponents(targetFolder, options, result, log, progress, token);
+
+            token.ThrowIfCancellationRequested();
+            InstallPrerequisites(requirements, options, result, log, progress, token);
+
+            token.ThrowIfCancellationRequested();
+            CreateShortcuts(targetFolder, options, result, log, progress, token);
+
+            token.ThrowIfCancellationRequested();
+            progress.Report(98);
+            LaunchApplication(targetFolder, options, result, log);
+
+            progress.Report(100);
+            result.Success = true;
+            return result;
+        }
+
+        private static void CopyFiles(
+            string sourceFolder,
+            string targetFolder,
+            string[] files,
+            InstallResult result,
+            IProgress<string> log,
+            IProgress<int> progress,
+            CancellationToken token)
+        {
+            log.Report("نسخ الملفات...");
+            if (!Directory.Exists(targetFolder))
+            {
+                Directory.CreateDirectory(targetFolder);
+            }
+
+            int copied = 0;
+            foreach (string file in files)
+            {
+                token.ThrowIfCancellationRequested();
+                string relative = Path.GetRelativePath(sourceFolder, file);
+                string destination = Path.Combine(targetFolder, relative);
+
+                string? directory = Path.GetDirectoryName(destination);
+                if (!string.IsNullOrEmpty(directory))
+                {
+                    Directory.CreateDirectory(directory);
+                }
+
+                File.Copy(file, destination, true);
+                copied++;
+
+                int percent = 5 + (int)(40.0 * copied / files.Length);
+                progress.Report(percent);
+            }
+
+            result.FilesCopied = copied;
+            log.Report("اتنسخ " + copied.ToString() + " ملف.");
+        }
+
+        private static void RegisterComponents(
+            string targetFolder,
+            InstallOptions options,
+            InstallResult result,
+            IProgress<string> log,
+            IProgress<int> progress,
+            CancellationToken token)
+        {
+            if (!options.RegisterComponents)
+            {
+                log.Report("تسجيل المكونات متوقف من الخيارات، تم تخطيه.");
+                progress.Report(60);
+                return;
+            }
+
+            string[] components = Directory
+                .GetFiles(targetFolder, "*.*", SearchOption.AllDirectories)
+                .Where(path =>
+                    path.EndsWith(".ocx", StringComparison.OrdinalIgnoreCase) ||
+                    path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(path => path)
+                .ToArray();
+
+            if (components.Length == 0)
+            {
+                log.Report("مفيش OCX أو DLL في مجلد البرنامج، مش محتاج تسجيل.");
+                progress.Report(60);
+                return;
+            }
+
+            string regsvr32 = ResolveRegsvr32();
+            log.Report("تسجيل " + components.Length.ToString() + " مكون بـ regsvr32 (32-bit)...");
+
+            int done = 0;
+            foreach (string component in components)
+            {
+                token.ThrowIfCancellationRequested();
+                string fileName = Path.GetFileName(component);
+
+                try
+                {
+                    ProcessStartInfo startInfo = new ProcessStartInfo
+                    {
+                        FileName = regsvr32,
+                        Arguments = "/s \"" + component + "\"",
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        WindowStyle = ProcessWindowStyle.Hidden
+                    };
+
+                    using Process? process = Process.Start(startInfo);
+                    if (process != null)
+                    {
+                        process.WaitForExit(60000);
+                        if (process.HasExited && process.ExitCode == 0)
+                        {
+                            result.ComponentsRegistered++;
+                            log.Report("تم تسجيل " + fileName + ".");
+                        }
+                        else
+                        {
+                            result.ComponentsFailed++;
+                            string warning = "فشل تسجيل " + fileName + " (كود " + (process.HasExited ? process.ExitCode : -1).ToString() + ").";
+                            result.Warnings.Add(warning);
+                            log.Report(warning);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    result.ComponentsFailed++;
+                    string warning = "خطأ في تسجيل " + fileName + ": " + ex.Message;
+                    result.Warnings.Add(warning);
+                    log.Report(warning);
+                }
+
+                done++;
+                progress.Report(45 + (int)(15.0 * done / components.Length));
+            }
+
+            log.Report("تم تسجيل " + result.ComponentsRegistered.ToString() + " مكون، وفشل " + result.ComponentsFailed.ToString() + ".");
+        }
+
+        private static string ResolveRegsvr32()
+        {
+            string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            string sysWow64 = Path.Combine(windows, "SysWOW64", "regsvr32.exe");
+            if (File.Exists(sysWow64))
+            {
+                return sysWow64;
+            }
+
+            return Path.Combine(windows, "System32", "regsvr32.exe");
+        }
+
+        private static void InstallPrerequisites(
+            IReadOnlyList<RequirementItem> requirements,
+            InstallOptions options,
+            InstallResult result,
+            IProgress<string> log,
+            IProgress<int> progress,
+            CancellationToken token)
+        {
+            List<RequirementItem> pending = requirements
+                .Where(item => item.State == RequirementState.WillInstall)
+                .ToList();
+
+            if (pending.Count == 0)
+            {
+                log.Report("مفيش متطلبات محتاجة تثبيت.");
+                progress.Report(75);
+                return;
+            }
+
+            if (!options.InstallMissingPrerequisites)
+            {
+                log.Report("تثبيت المتطلبات متوقف من الخيارات، تم تخطيه.");
+                progress.Report(75);
+                return;
+            }
+
+            int index = 0;
+            foreach (RequirementItem item in pending)
+            {
+                token.ThrowIfCancellationRequested();
+                if (item.Key == "office")
+                {
+                    InstallOffice(result, log, token);
+                }
+                else
+                {
+                    string warning = "المتطلب " + item.Title + " ناقص ومحتاج ملف التثبيت بتاعه جنب السيتاب.";
+                    result.Warnings.Add(warning);
+                    log.Report(warning);
+                }
+
+                index++;
+                progress.Report(60 + (int)(15.0 * index / pending.Count));
+            }
+        }
+
+        private static void InstallOffice(InstallResult result, IProgress<string> log, CancellationToken token)
+        {
+            string baseFolder = AppContext.BaseDirectory;
+            string[] candidates =
+            {
+                Path.Combine(baseFolder, "Office", "setup.exe"),
+                Path.Combine(baseFolder, "Office2010", "setup.exe"),
+                Path.Combine(baseFolder, "Office", "Office2010", "setup.exe")
+            };
+
+            string? setup = candidates.FirstOrDefault(File.Exists);
+            if (string.IsNullOrEmpty(setup))
+            {
+                string warning = "مفيش Office setup.exe جنب السيتاب (المتوقع: Office\\setup.exe)، فخطوة تثبيت Office اتخطت.";
+                result.Warnings.Add(warning);
+                log.Report(warning);
+                return;
+            }
+
+            string config = Path.Combine(baseFolder, "Office", "install.xml");
+            if (!File.Exists(config))
+            {
+                string warning = "ملف Office\\install.xml مش موجود جنب السيتاب، فخطوة تثبيت Office اتخطت.";
+                result.Warnings.Add(warning);
+                log.Report(warning);
+                return;
+            }
+
+            log.Report("تثبيت Office 2010 Shared Features + Tools بصامت...");
+            try
+            {
+                ProcessStartInfo startInfo = new ProcessStartInfo
+                {
+                    FileName = setup!,
+                    Arguments = "/config \"" + config + "\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WorkingDirectory = Path.GetDirectoryName(setup!) ?? baseFolder
+                };
+
+                using Process? process = Process.Start(startInfo);
+                if (process == null)
+                {
+                    throw new InvalidOperationException("مقدرتش أشغّل Office setup.exe.");
+                }
+
+                process.WaitForExit();
+                token.ThrowIfCancellationRequested();
+
+                if (process.ExitCode == 0 || process.ExitCode == 3010)
+                {
+                    log.Report("تم تثبيت Office (كود " + process.ExitCode.ToString() + ").");
+                }
+                else
+                {
+                    string warning = "Office setup رجع بكود " + process.ExitCode.ToString() + "، راجع اللوج بتاعه.";
+                    result.Warnings.Add(warning);
+                    log.Report(warning);
+                }
+            }
+            catch (Exception ex)
+            {
+                string warning = "فشل تثبيت Office: " + ex.Message;
+                result.Warnings.Add(warning);
+                log.Report(warning);
+            }
+        }
+
+        private static void CreateShortcuts(
+            string targetFolder,
+            InstallOptions options,
+            InstallResult result,
+            IProgress<string> log,
+            IProgress<int> progress,
+            CancellationToken token)
+        {
+            string? executable = Directory
+                .GetFiles(targetFolder, "*.exe", SearchOption.AllDirectories)
+                .OrderByDescending(path => new FileInfo(path).Length)
+                .FirstOrDefault();
+
+            if (string.IsNullOrEmpty(executable))
+            {
+                log.Report("مفيش EXE في مكان التثبيت، الشورت كتات اتخطت.");
+                progress.Report(95);
+                return;
+            }
+
+            string name = Path.GetFileNameWithoutExtension(executable);
+
+            if (options.DesktopShortcut)
+            {
+                token.ThrowIfCancellationRequested();
+                string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                CreateShortcut(Path.Combine(desktop, name + ".lnk"), executable!, targetFolder, name);
+                log.Report("شورت كت على الديسكتوب.");
+                progress.Report(88);
+            }
+
+            if (options.StartMenuShortcut)
+            {
+                token.ThrowIfCancellationRequested();
+                string startMenu = Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms);
+                CreateShortcut(Path.Combine(startMenu, name + ".lnk"), executable!, targetFolder, name);
+                log.Report("شورت كت في Start Menu.");
+                progress.Report(91);
+            }
+
+            if (options.PinToTaskbar)
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    string pinned = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                        "Microsoft",
+                        "Internet Explorer",
+                        "Quick Launch",
+                        "User Pinned",
+                        "TaskBar");
+
+                    Directory.CreateDirectory(pinned);
+                    CreateShortcut(Path.Combine(pinned, name + ".lnk"), executable!, targetFolder, name);
+                    log.Report("حاولت أثبّت البرنامج في شريط المهام (الويندوز ممكن يتجاهلها).");
+                }
+                catch (Exception ex)
+                {
+                    log.Report("تثبيت شريط المهام مش مدعوم على الويندوز ده: " + ex.Message);
+                }
+
+                progress.Report(94);
+            }
+
+            progress.Report(95);
+        }
+
+        private static void CreateShortcut(string shortcutPath, string targetPath, string workingDirectory, string description)
+        {
+            Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null)
+            {
+                return;
+            }
+
+            object? shell = Activator.CreateInstance(shellType);
+            if (shell == null)
+            {
+                return;
+            }
+
+            try
+            {
+                object? shortcut = shellType.InvokeMember(
+                    "CreateShortcut",
+                    System.Reflection.BindingFlags.InvokeMethod,
+                    null,
+                    shell,
+                    new object[] { shortcutPath });
+
+                if (shortcut == null)
+                {
+                    return;
+                }
+
+                Type shortcutType = shortcut.GetType();
+                shortcutType.InvokeMember("TargetPath", System.Reflection.BindingFlags.SetProperty, null, shortcut, new object[] { targetPath });
+                shortcutType.InvokeMember("WorkingDirectory", System.Reflection.BindingFlags.SetProperty, null, shortcut, new object[] { workingDirectory });
+                shortcutType.InvokeMember("Description", System.Reflection.BindingFlags.SetProperty, null, shortcut, new object[] { description });
+                shortcutType.InvokeMember("IconLocation", System.Reflection.BindingFlags.SetProperty, null, shortcut, new object[] { targetPath + ",0" });
+                shortcutType.InvokeMember("Save", System.Reflection.BindingFlags.InvokeMethod, null, shortcut, null);
+            }
+            finally
+            {
+                if (System.Runtime.InteropServices.Marshal.IsComObject(shell))
+                {
+                    System.Runtime.InteropServices.Marshal.ReleaseComObject(shell);
+                }
+            }
+        }
+
+        private static void LaunchApplication(
+            string targetFolder,
+            InstallOptions options,
+            InstallResult result,
+            IProgress<string> log)
+        {
+            if (!options.LaunchAfterInstall)
+            {
+                return;
+            }
+
+            string? executable = Directory
+                .GetFiles(targetFolder, "*.exe", SearchOption.AllDirectories)
+                .OrderByDescending(path => new FileInfo(path).Length)
+                .FirstOrDefault();
+
+            if (string.IsNullOrEmpty(executable))
+            {
+                return;
+            }
+
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = executable!,
+                    WorkingDirectory = targetFolder,
+                    UseShellExecute = true
+                });
+                log.Report("اتفتح البرنامج بعد التثبيت.");
+            }
+            catch (Exception ex)
+            {
+                string warning = "مقدرتش أفتح البرنامج: " + ex.Message;
+                result.Warnings.Add(warning);
+                log.Report(warning);
+            }
+        }
+    }
+}
