@@ -605,12 +605,14 @@ namespace IcsDesktopSetup
 
                 int nameHeight = TextRenderer.MeasureText(name.Text, NameFont).Height;
                 _nameLeft[i] = Margin;
-                int evidenceHeight = evidence.Visible
-                    ? TextRenderer.MeasureText(evidence.Text, LinkFont, new Size(RowTextWidth, 0), TextFormatFlags.WordBreak).Height
-                    : 0;
-                int noteHeight = note.Visible
-                    ? TextRenderer.MeasureText(note.Text, EvidenceFont, new Size(RowTextWidth, 0), TextFormatFlags.WordBreak).Height
-                    : 0;
+                // Measure from the text, not Control.Visible: before the form is shown every
+                // child reports Visible = false, which collapsed the path row to zero height.
+                int evidenceHeight = string.IsNullOrEmpty(evidence.Text)
+                    ? 0
+                    : TextRenderer.MeasureText(evidence.Text, LinkFont, new Size(RowTextWidth, 0), TextFormatFlags.WordBreak).Height;
+                int noteHeight = string.IsNullOrEmpty(note.Text)
+                    ? 0
+                    : TextRenderer.MeasureText(note.Text, EvidenceFont, new Size(RowTextWidth, 0), TextFormatFlags.WordBreak).Height;
 
                 int height = 14 + nameHeight + 6 + evidenceHeight + (noteHeight > 0 ? 4 + noteHeight : 0) + 14;
                 if (height < MinRowHeight)
