@@ -142,7 +142,7 @@ namespace IcsDesktopSetup
         {
             SuspendLayout();
 
-            Text = "ICS Desktop Setup — متطلبات Office";
+            Text = "ICS Desktop Setup - متطلبات Office";
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
@@ -361,7 +361,23 @@ namespace IcsDesktopSetup
                     graphics.FillEllipse(brush, 0, 0, size - 1, size - 1);
                 }
 
-                if (!string.IsNullOrEmpty(glyph))
+                if (glyph == "check")
+                {
+                    // Drawn as lines, not a font character, so no font can turn it into a box.
+                    using (Pen pen = new Pen(Color.White, Math.Max(1.6f, size * 0.09f)))
+                    {
+                        pen.StartCap = LineCap.Round;
+                        pen.EndCap = LineCap.Round;
+                        pen.LineJoin = LineJoin.Round;
+                        graphics.DrawLines(pen, new[]
+                        {
+                            new PointF(size * 0.28f, size * 0.52f),
+                            new PointF(size * 0.44f, size * 0.68f),
+                            new PointF(size * 0.73f, size * 0.33f)
+                        });
+                    }
+                }
+                else if (!string.IsNullOrEmpty(glyph))
                 {
                     float fontSize = size * 0.5f;
                     using (Font font = new Font("Segoe UI", fontSize, FontStyle.Bold, GraphicsUnit.Pixel))
@@ -628,7 +644,7 @@ namespace IcsDesktopSetup
             _colorT[index] = hadState ? 0 : 1;
 
             _pills[index].Text = result.Installed ? "متثبت" : "مش متثبت";
-            _glyphChar[index] = result.Installed ? "✓" : "!";
+            _glyphChar[index] = result.Installed ? "check" : "!";
             Bitmap? oldGlyphImage = _glyphs[index].Image as Bitmap;
             _glyphs[index].Image = null;
             oldGlyphImage?.Dispose();
@@ -660,7 +676,7 @@ namespace IcsDesktopSetup
             bool toolsMissing = !_results[1].Installed;
             int missing = (sharedMissing ? 1 : 0) + (toolsMissing ? 1 : 0);
 
-            _countLabel.Text = "2 مكوّنات · " + (missing == 0 ? "كلها متثبتة" : missing == 1 ? "واحد ناقص" : "الاتنين ناقصين");
+            _countLabel.Text = "2 مكوّنات، " + (missing == 0 ? "كلها متثبتة" : missing == 1 ? "واحد ناقص" : "الاتنين ناقصين");
             Size countSize = _countLabel.GetPreferredSize(new Size(400, 0));
             _countLabel.Size = countSize;
             _countLabel.Location = new Point(Margin, 20);
