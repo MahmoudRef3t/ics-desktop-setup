@@ -40,6 +40,21 @@ jobs:
           Set-Content -Path (Join-Path $demo "RICHTX32.OCX") -Value "placeholder"
           Get-ChildItem $demo | Select-Object Name, Length
 
+      - name: Put an Office payload folder next to the exe
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $office = "out-shot\Office"
+          New-Item -ItemType Directory -Force -Path $office | Out-Null
+          Copy-Item "$env:WINDIR\System32\notepad.exe" (Join-Path $office "setup.exe") -Force
+          @"
+          <Configuration Product="ProPlus">
+            <Display Level="none" CompletionNotice="no" SuppressModal="yes" AcceptEula="yes" />
+            <OptionState Id="OfficeShared" State="Local" Children="force" />
+          </Configuration>
+          "@ | Set-Content -Path (Join-Path $office "install.xml")
+          Get-ChildItem $office | Select-Object Name, Length
+
       - name: Capture the window
         continue-on-error: true
         shell: pwsh
