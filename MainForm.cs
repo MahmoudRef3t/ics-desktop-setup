@@ -113,6 +113,11 @@ namespace IcsDesktopSetup
                     child.RightToLeft = RightToLeft.No;
                 }
 
+                if (child is Label label && label.Dock != DockStyle.None)
+                {
+                    label.AutoSize = false;
+                }
+
                 DisableMirroring(child);
             }
         }
@@ -218,6 +223,7 @@ namespace IcsDesktopSetup
             Label title = new Label
             {
                 Dock = DockStyle.Fill,
+                AutoSize = false,
                 Text = "المتطلبات — فحص مباشر",
                 TextAlign = ContentAlignment.MiddleRight,
                 RightToLeft = RightToLeft.No,
@@ -232,6 +238,7 @@ namespace IcsDesktopSetup
             _checklistRows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
 
             _lblChecklistNote.Dock = DockStyle.Fill;
+            _lblChecklistNote.AutoSize = false;
             _lblChecklistNote.TextAlign = ContentAlignment.MiddleRight;
             _lblChecklistNote.RightToLeft = RightToLeft.No;
             _lblChecklistNote.Font = new Font("Segoe UI", 8.5F);
@@ -670,6 +677,7 @@ namespace IcsDesktopSetup
             Label title = new Label
             {
                 Dock = DockStyle.Fill,
+                AutoSize = false,
                 Margin = new Padding(6, 0, 0, 0),
                 Text = item.Title,
                 TextAlign = ContentAlignment.MiddleRight,
@@ -681,6 +689,7 @@ namespace IcsDesktopSetup
             Label detail = new Label
             {
                 Dock = DockStyle.Fill,
+                AutoSize = false,
                 Margin = new Padding(6, 0, 0, 0),
                 Text = item.Detail,
                 TextAlign = ContentAlignment.MiddleRight,
