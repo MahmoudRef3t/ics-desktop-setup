@@ -284,17 +284,26 @@ namespace IcsDesktopSetup
             _glyphs[index] = glyph;
             _glyphLeft[index] = SurfaceWidth - Margin - GlyphSize;
 
-            Label name = MakeRowLabel(NameFont, TextDark, false);
+            Label name = new Label
+            {
+                AutoSize = true,
+                RightToLeft = RightToLeft.Yes,
+                TextAlign = ContentAlignment.MiddleRight,
+                Font = NameFont,
+                ForeColor = TextDark,
+                Text = string.Empty,
+                UseMnemonic = false
+            };
             _surface.Controls.Add(name);
             _names[index] = name;
 
-            Label evidence = MakeRowLabel(LinkFont, Primary, false);
+            Label evidence = MakeRowLabel(LinkFont, Primary);
             evidence.Cursor = Cursors.Hand;
             evidence.Click += Evidence_Click;
             _surface.Controls.Add(evidence);
             _evidences[index] = evidence;
 
-            Label note = MakeRowLabel(EvidenceFont, TextMuted, true);
+            Label note = MakeRowLabel(EvidenceFont, TextMuted);
             _surface.Controls.Add(note);
             _notes[index] = note;
 
@@ -309,12 +318,12 @@ namespace IcsDesktopSetup
             _colorT[index] = 1;
         }
 
-        private static Label MakeRowLabel(Font font, Color color, bool muted)
+        private static Label MakeRowLabel(Font font, Color color)
         {
             return new Label
             {
                 AutoSize = false,
-                RightToLeft = RightToLeft.Yes,
+                RightToLeft = RightToLeft.No,
                 TextAlign = ContentAlignment.MiddleRight,
                 Font = font,
                 ForeColor = color,
@@ -602,7 +611,7 @@ namespace IcsDesktopSetup
                 Label evidence = _evidences[i];
                 Label note = _notes[i];
 
-                int nameHeight = TextRenderer.MeasureText(name.Text, NameFont, new Size(RowTextWidth, 0), TextFormatFlags.WordBreak).Height;
+                int nameHeight = TextRenderer.MeasureText(name.Text, NameFont).Height;
                 int evidenceHeight = evidence.Visible
                     ? TextRenderer.MeasureText(evidence.Text, LinkFont, new Size(RowTextWidth, 0), TextFormatFlags.WordBreak).Height
                     : 0;
@@ -623,8 +632,9 @@ namespace IcsDesktopSetup
                 _pillTop[i] = top + ((height - 30) / 2);
                 _glyphTop[i] = top + ((height - GlyphSize) / 2);
 
-                name.Location = new Point(Margin, _nameTop[i]);
-                name.Size = new Size(RowTextWidth, nameHeight);
+                Size nameSize = TextRenderer.MeasureText(name.Text, NameFont);
+                name.Size = nameSize;
+                name.Location = new Point(Math.Max(Margin, TextRight - nameSize.Width), _nameTop[i]);
                 evidence.Location = new Point(Margin, _evidenceTop[i]);
                 evidence.Size = new Size(RowTextWidth, evidenceHeight);
                 note.Location = new Point(Margin, _noteTop[i]);
