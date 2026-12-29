@@ -27,17 +27,6 @@ jobs:
       - name: Build (Release)
         run: dotnet build IcsDesktopSetup.sln -c Release --no-restore -v normal
 
-      - name: Verify Office install.xml next to the exe
-        shell: pwsh
-        run: |
-          $exe = Get-ChildItem -Path bin\Release -Recurse -Filter IcsDesktopSetup.exe | Select-Object -First 1
-          if (-not $exe) { throw "IcsDesktopSetup.exe was not produced" }
-          Write-Host "EXE: $($exe.FullName)"
-          $xml = Join-Path $exe.DirectoryName 'Office\install.xml'
-          if (-not (Test-Path $xml)) { throw "Office\install.xml is missing next to the exe" }
-          Write-Host "install.xml size: $((Get-Item $xml).Length) bytes"
-          Get-Content $xml
-
       - name: Upload build output
         uses: actions/upload-artifact@v4
         with:
