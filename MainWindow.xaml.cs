@@ -92,8 +92,8 @@ namespace IcsDesktopSetup
                 {
                     Title = "Office 2010 Tools",
                     Installed = installed,
-                    Path = @"C:\Program Files (x86)\Microsoft Office\Office14",
-                    Evidence = @"HKLM\SOFTWARE\Microsoft\Office\14.0\Excel\InstallRoot"
+                    Path = string.Empty,
+                    Evidence = @"HKLM\SOFTWARE\Microsoft\Office\14.0\Common\InstallRoot"
                 }
             };
 
@@ -222,19 +222,31 @@ namespace IcsDesktopSetup
                 Dispatcher.BeginInvoke(new Action(() => SizeFill(progress, fill, percent)));
             }
 
-            // Evidence lines
+            // Evidence lines: one per row. Shared shows the mso.dll path link, Tools shows the registry key.
             if (result != null)
             {
-                string path = result.Path ?? string.Empty;
-                link.Text = path;
-                link.Tag = path;
-                link.Visibility = string.IsNullOrEmpty(path) ? Visibility.Collapsed : Visibility.Visible;
-                note.Text = row == 2 && result.Installed ? @"HKLM\" + OfficeCheck.OfficeToolsKey : result.Evidence;
-                note.Visibility = row == 2 || string.IsNullOrEmpty(path) ? Visibility.Visible : Visibility.Collapsed;
-                if (string.IsNullOrEmpty(path) && row == 2)
+                if (row == 1)
                 {
+                    string path = result.Path ?? string.Empty;
+                    link.Text = path;
+                    link.Tag = path;
+                    link.Visibility = string.IsNullOrEmpty(path) ? Visibility.Collapsed : Visibility.Visible;
                     note.Text = result.Evidence;
+                    note.Visibility = string.IsNullOrEmpty(path) ? Visibility.Visible : Visibility.Collapsed;
                 }
+                else
+                {
+                    link.Text = string.Empty;
+                    link.Tag = null;
+                    link.Visibility = Visibility.Collapsed;
+                    note.Text = result.Evidence;
+                    note.Visibility = Visibility.Visible;
+                }
+            }
+            else
+            {
+                link.Visibility = Visibility.Collapsed;
+                note.Visibility = Visibility.Collapsed;
             }
         }
 
