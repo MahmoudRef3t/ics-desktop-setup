@@ -819,13 +819,13 @@ namespace IcsDesktopSetup
 
                 if (synchronous)
                 {
-                    _probe = PrerequisiteChecker.Probe(folder);
+                    _probe = PrerequisiteChecker.Probe();
                     RefreshChecklist();
                     return;
                 }
 
                 _lblDetected.Text = info.Summary + " — جاري فحص المتطلبات...";
-                PrerequisiteProbe probe = await Task.Run(() => PrerequisiteChecker.Probe(folder));
+                PrerequisiteProbe probe = await Task.Run(() => PrerequisiteChecker.Probe());
                 _probe = probe;
                 _lblDetected.Text = info.Summary;
                 RefreshChecklist();
@@ -1021,7 +1021,7 @@ namespace IcsDesktopSetup
 
             if (_probe == null)
             {
-                _probe = await Task.Run(() => PrerequisiteChecker.Probe(source));
+                _probe = await Task.Run(() => PrerequisiteChecker.Probe());
                 RefreshChecklist();
             }
 
