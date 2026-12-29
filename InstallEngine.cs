@@ -23,6 +23,90 @@ namespace IcsDesktopSetup
         public bool PinToTaskbar { get; set; } = true;
     }
 
+    public static class InstallOptionsText
+    {
+        public static string ToArgument(InstallOptions options)
+        {
+            List<string> parts = new List<string>();
+            if (options.DesktopShortcut)
+            {
+                parts.Add("desktop");
+            }
+
+            if (options.StartMenuShortcut)
+            {
+                parts.Add("startmenu");
+            }
+
+            if (options.RegisterComponents)
+            {
+                parts.Add("register");
+            }
+
+            if (options.InstallMissingPrerequisites)
+            {
+                parts.Add("prereq");
+            }
+
+            if (options.LaunchAfterInstall)
+            {
+                parts.Add("launch");
+            }
+
+            if (options.PinToTaskbar)
+            {
+                parts.Add("pin");
+            }
+
+            return string.Join(",", parts.ToArray());
+        }
+
+        public static InstallOptions FromArgument(string? value)
+        {
+            InstallOptions options = new InstallOptions
+            {
+                DesktopShortcut = false,
+                StartMenuShortcut = false,
+                RegisterComponents = false,
+                InstallMissingPrerequisites = false,
+                LaunchAfterInstall = false,
+                PinToTaskbar = false
+            };
+
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return options;
+            }
+
+            foreach (string raw in value!.Split(','))
+            {
+                switch (raw.Trim().ToLowerInvariant())
+                {
+                    case "desktop":
+                        options.DesktopShortcut = true;
+                        break;
+                    case "startmenu":
+                        options.StartMenuShortcut = true;
+                        break;
+                    case "register":
+                        options.RegisterComponents = true;
+                        break;
+                    case "prereq":
+                        options.InstallMissingPrerequisites = true;
+                        break;
+                    case "launch":
+                        options.LaunchAfterInstall = true;
+                        break;
+                    case "pin":
+                        options.PinToTaskbar = true;
+                        break;
+                }
+            }
+
+            return options;
+        }
+    }
+
     public sealed class InstallResult
     {
         public bool Success { get; set; }
