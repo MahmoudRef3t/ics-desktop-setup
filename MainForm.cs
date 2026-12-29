@@ -22,7 +22,7 @@ namespace IcsDesktopSetup
         private readonly TextBox _txtSource = new TextBox();
         private readonly TextBox _txtTarget = new TextBox();
         private readonly Label _lblDetected = new Label();
-        private readonly TableLayoutPanel _checklistRows = new TableLayoutPanel();
+        private readonly Panel _checklistRows = new Panel();
         private readonly Label _lblChecklistNote = new Label();
         private readonly Panel _logCard = new Panel();
         private readonly TextBox _txtLog = new TextBox();
@@ -232,10 +232,7 @@ namespace IcsDesktopSetup
             };
 
             _checklistRows.Dock = DockStyle.Fill;
-            _checklistRows.ColumnCount = 1;
-            _checklistRows.RowCount = 0;
-            _checklistRows.AutoScroll = true;
-            _checklistRows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            _checklistRows.AutoScroll = false;
 
             _lblChecklistNote.Dock = DockStyle.Fill;
             _lblChecklistNote.AutoSize = false;
@@ -444,8 +441,8 @@ namespace IcsDesktopSetup
 
             MakeCheckBox(_chkDesktop, "شورت كت على الديسكتوب", true);
             MakeCheckBox(_chkStartMenu, "شورت كت في Start Menu", true);
-            MakeCheckBox(_chkRegister, "تسجيل OCX / DLL بـ regsvr32", true);
-            MakeCheckBox(_chkPrereq, "تثبيت المتطلبات الناقصة بصامت", true);
+            MakeCheckBox(_chkRegister, "تسجيل OCX / DLL", true);
+            MakeCheckBox(_chkPrereq, "تثبيت المتطلبات الناقصة", true);
             MakeCheckBox(_chkLaunch, "فتح البرنامج بعد التثبيت", false);
             MakeCheckBox(_chkPin, "اختصار في شريط المهام", true);
 
@@ -595,29 +592,27 @@ namespace IcsDesktopSetup
         {
             _checklistRows.SuspendLayout();
             _checklistRows.Controls.Clear();
-            _checklistRows.RowStyles.Clear();
-            _checklistRows.RowCount = 0;
 
             if (_probe == null)
             {
                 _items = new List<RequirementItem>();
                 Label placeholder = new Label
                 {
-                    Dock = DockStyle.Fill,
+                    Dock = DockStyle.Top,
+                    Height = 44,
                     Text = "اختار مجلد البرنامج عشان الفحص يبدأ.",
                     TextAlign = ContentAlignment.MiddleRight,
                     RightToLeft = RightToLeft.No,
+                    AutoSize = false,
                     ForeColor = TextMuted,
                     Font = new Font("Segoe UI", 9F)
                 };
 
-                _checklistRows.RowCount = 1;
-                _checklistRows.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));
-                _checklistRows.Controls.Add(placeholder, 0, 0);
+                _checklistRows.Controls.Add(placeholder);
 
                 _lblChecklistNote.BackColor = Color.FromArgb(248, 250, 252);
                 _lblChecklistNote.ForeColor = TextMuted;
-                _lblChecklistNote.Text = "الفحص بيشوف VB6 Runtime و ADO و Office و Access Engine و Crystal، وبيعتبر Office و Crystal مطلوبين بس لو البرنامج فيهم ملفات محتاجة لهم.";
+                _lblChecklistNote.Text = "الفحص بيتأكد من mso.dll (Office Shared Features) على الجهاز، وبيعتبره محتاج تثبيت بس لو مجلد Office موجود جنب البرنامج.";
                 _checklistRows.ResumeLayout();
                 UpdateSummary();
                 return;
@@ -625,13 +620,9 @@ namespace IcsDesktopSetup
 
             _items = PrerequisiteChecker.BuildItems(_probe, _chkPrereq.Checked);
 
-            int index = 0;
             foreach (RequirementItem item in _items)
             {
-                _checklistRows.RowCount = index + 1;
-                _checklistRows.RowStyles.Add(new RowStyle(SizeType.Absolute, item.Key == "office" ? 94F : 60F));
-                _checklistRows.Controls.Add(BuildRequirementRow(item), 0, index);
-                index++;
+                _checklistRows.Controls.Add(BuildRequirementRow(item));
             }
 
             ApplyChecklistNote(_items);
@@ -641,32 +632,22 @@ namespace IcsDesktopSetup
 
         private Control BuildRequirementRow(RequirementItem item)
         {
-            bool hasOfficeButton = item.Key == "office";
-            int rowCount = hasOfficeButton ? 3 : 2;
-
-            TableLayoutPanel row = new TableLayoutPanel
+            Panel row = new Panel
             {
-                Dock = DockStyle.Fill,
+                Dock = DockStyle.Top,
+                Height = 96,
+                Width = 380,
                 BackColor = CardBack,
-                ColumnCount = 2,
-                RowCount = rowCount,
-                Margin = new Padding(0, 0, 0, 6),
-                Padding = new Padding(0)
+                Margin = new Padding(0),
+                AutoSize = false
             };
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 84F));
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            row.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
-            row.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
-
-            if (hasOfficeButton)
-            {
-                row.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
-            }
 
             Label chip = new Label
             {
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0),
+                AutoSize = false,
+                Size = new Size(90, 24),
+                Location = new Point(290, 2),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 TextAlign = ContentAlignment.MiddleCenter,
                 RightToLeft = RightToLeft.No,
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
@@ -676,9 +657,10 @@ namespace IcsDesktopSetup
 
             Label title = new Label
             {
-                Dock = DockStyle.Fill,
                 AutoSize = false,
-                Margin = new Padding(6, 0, 0, 0),
+                Location = new Point(8, 2),
+                Size = new Size(274, 22),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 Text = item.Title,
                 TextAlign = ContentAlignment.MiddleRight,
                 RightToLeft = RightToLeft.No,
@@ -688,9 +670,10 @@ namespace IcsDesktopSetup
 
             Label detail = new Label
             {
-                Dock = DockStyle.Fill,
                 AutoSize = false,
-                Margin = new Padding(6, 0, 0, 0),
+                Location = new Point(8, 26),
+                Size = new Size(274, 18),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 Text = item.Detail,
                 TextAlign = ContentAlignment.MiddleRight,
                 RightToLeft = RightToLeft.No,
@@ -699,34 +682,24 @@ namespace IcsDesktopSetup
                 AutoEllipsis = true
             };
 
-            row.Controls.Add(chip, 0, 0);
-            row.Controls.Add(title, 1, 0);
-            row.Controls.Add(detail, 1, 1);
+            row.Controls.Add(title);
+            row.Controls.Add(detail);
+            row.Controls.Add(chip);
 
-            if (hasOfficeButton)
+            if (item.Key == "office")
             {
-                Panel buttonHost = new Panel
-                {
-                    Dock = DockStyle.Fill,
-                    Height = 34,
-                    Margin = new Padding(6, 0, 0, 0)
-                };
-
                 Button browseOffice = new Button
                 {
                     Text = "استعراض مجلد Office",
                     AutoSize = false,
                     Size = new Size(152, 26),
-                    Anchor = AnchorStyles.Left | AnchorStyles.Top,
-                    Location = new Point(0, 4)
+                    Location = new Point(228, 64),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Right
                 };
                 StyleSecondaryButton(browseOffice);
                 browseOffice.Font = new Font("Segoe UI", 8.5F);
                 browseOffice.Click += OfficeBrowse_Click;
-                buttonHost.Controls.Add(browseOffice);
-
-                row.Controls.Add(buttonHost, 0, 2);
-                row.SetColumnSpan(buttonHost, 2);
+                row.Controls.Add(browseOffice);
             }
 
             return row;
