@@ -42,6 +42,14 @@ namespace IcsDesktopSetup
 
         public bool OfficeRequired { get; set; }
 
+        public bool OfficeFolder { get; set; }
+
+        public bool AceFolder { get; set; }
+
+        public bool CrystalFolder { get; set; }
+
+        public bool Vb6Folder { get; set; }
+
         public bool CrystalRequired { get; set; }
 
         public bool AceRequired { get; set; }
@@ -61,6 +69,12 @@ namespace IcsDesktopSetup
                 CrystalInstalled = FileExistsInSystem("craxdrt.dll") || CrystalKeyExists()
             };
 
+            string baseFolder = AppContext.BaseDirectory;
+            probe.OfficeFolder = FolderHasInstaller(baseFolder, "Office");
+            probe.AceFolder = FolderHasInstaller(baseFolder, "ACE");
+            probe.CrystalFolder = FolderHasInstaller(baseFolder, "Crystal");
+            probe.Vb6Folder = FolderHasInstaller(baseFolder, "VB6");
+
             if (!string.IsNullOrWhiteSpace(sourceFolder) && Directory.Exists(sourceFolder))
             {
                 probe.OfficeRequired = FolderNeedsOffice(sourceFolder);
@@ -79,73 +93,81 @@ namespace IcsDesktopSetup
             {
                 Key = "vb6",
                 Title = "VB6 Runtime",
-                Detail = "msvbvm60.dll",
-                State = probe.Vb6Installed ? RequirementState.Installed : RequirementState.Missing,
-                Hint = probe.Vb6Installed
-                    ? string.Empty
-                    : "محتاج ملف vbrun60sp6.exe جنب السيتاب عشان يتسطّب بصامت."
+                Detail = probe.Vb6Installed ? "msvbvm60.dll" : MissingHint("VB6"),
+                State = ResolveState(probe.Vb6Installed, probe.Vb6Folder, allowAutoInstall)
             });
 
             items.Add(new RequirementItem
             {
                 Key = "ado",
                 Title = "ADO / MDAC",
-                Detail = "msado15.dll",
-                State = probe.AdoInstalled ? RequirementState.Installed : RequirementState.Missing,
-                Hint = probe.AdoInstalled
-                    ? string.Empty
-                    : "محتاج حزمة MDAC 2.8 أو أداة MDAC_TYP.EXE جنب السيتاب."
+                Detail = probe.AdoInstalled ? "msado15.dll" : MissingHint("VB6"),
+                State = ResolveState(probe.AdoInstalled, probe.Vb6Folder, allowAutoInstall)
             });
 
             items.Add(new RequirementItem
             {
                 Key = "office",
                 Title = "Office Shared Features (mso.dll)",
-                Detail = "mso.dll",
-                State = ResolveState(probe.OfficeRequired, probe.OfficeInstalled, allowAutoInstall),
-                Hint = probe.OfficeRequired && !probe.OfficeInstalled
-                    ? "هيتثبت بصامت من Office\\install.xml، ومحتاج مفتاح ترخيص على كل جهاز."
-                    : string.Empty
+                Detail = probe.OfficeInstalled ? "mso.dll" : MissingHint("Office"),
+                State = ResolveState(probe.OfficeInstalled, probe.OfficeFolder, allowAutoInstall)
             });
 
             items.Add(new RequirementItem
             {
                 Key = "ace",
                 Title = "Access Database Engine",
-                Detail = "Microsoft.ACE.OLEDB.12.0",
-                State = ResolveState(probe.AceRequired, probe.AceInstalled, false),
-                Hint = probe.AceRequired && !probe.AceInstalled
-                    ? "محتاج ملف AccessDatabaseEngine.exe جنب السيتاب."
-                    : string.Empty
+                Detail = probe.AceInstalled ? "Microsoft.ACE.OLEDB.12.0" : MissingHint("ACE"),
+                State = ResolveState(probe.AceInstalled, probe.AceFolder, allowAutoInstall)
             });
 
             items.Add(new RequirementItem
             {
                 Key = "crystal",
                 Title = "Crystal Reports Runtime",
-                Detail = "craxdrt.dll",
-                State = ResolveState(probe.CrystalRequired, probe.CrystalInstalled, false),
-                Hint = probe.CrystalRequired && !probe.CrystalInstalled
-                    ? "محتاج CRRuntime_32bit.msi جنب السيتاب."
-                    : string.Empty
+                Detail = probe.CrystalInstalled ? "craxdrt.dll" : MissingHint("Crystal"),
+                State = ResolveState(probe.CrystalInstalled, probe.CrystalFolder, allowAutoInstall)
             });
 
             return items;
         }
 
-        private static RequirementState ResolveState(bool required, bool installed, bool allowAutoInstall)
+        private static string MissingHint(string folderName)
         {
-            if (!required)
-            {
-                return RequirementState.NotRequired;
-            }
+            return "حط مجلد " + folderName + " جنب البرنامج.";
+        }
 
+        private static bool FolderHasInstaller(string baseFolder, string folderName)
+        {
+            try
+            {
+                string folder = Path.Combine(baseFolder, folderName);
+                if (!Directory.Exists(folder))
+                {
+                    return false;
+                }
+
+                return Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly).Any();
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static RequirementState ResolveState(bool installed, bool folderPresent, bool allowAutoInstall)
+        {
             if (installed)
             {
                 return RequirementState.Installed;
             }
 
-            return allowAutoInstall ? RequirementState.WillInstall : RequirementState.Missing;
+            if (folderPresent && allowAutoInstall)
+            {
+                return RequirementState.WillInstall;
+            }
+
+            return RequirementState.Missing;
         }
 
         public static string? MsoDllPath()

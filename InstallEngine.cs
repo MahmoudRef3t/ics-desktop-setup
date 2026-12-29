@@ -364,11 +364,17 @@ namespace IcsDesktopSetup
                         return false;
                     }
                 }
-                else
+                else if (item.Key == "vb6")
                 {
-                    string warning = "المتطلب " + item.Title + " ناقص ومحتاج ملف التثبيت بتاعه جنب السيتاب.";
-                    result.Warnings.Add(warning);
-                    log.Report(warning);
+                    RunFolderInstaller("VB6", new[] { "vbrun60sp6.exe", "vbrun60.exe", "*.exe" }, "/q", item.Title, log, token);
+                }
+                else if (item.Key == "ace")
+                {
+                    RunFolderInstaller("ACE", new[] { "AccessDatabaseEngine.exe", "*.exe" }, "/quiet", item.Title, log, token);
+                }
+                else if (item.Key == "crystal")
+                {
+                    RunFolderInstaller("Crystal", new[] { "*.msi", "*.exe" }, "/qn", item.Title, log, token);
                 }
 
                 index++;
@@ -376,6 +382,87 @@ namespace IcsDesktopSetup
             }
 
             return true;
+        }
+
+        private static void RunFolderInstaller(
+            string folderName,
+            string[] patterns,
+            string arguments,
+            string title,
+            IProgress<string> log,
+            CancellationToken token)
+        {
+            string folder = Path.Combine(AppContext.BaseDirectory, folderName);
+            string? installer = null;
+
+            if (Directory.Exists(folder))
+            {
+                foreach (string pattern in patterns)
+                {
+                    installer = Directory
+                        .EnumerateFiles(folder, pattern, SearchOption.TopDirectoryOnly)
+                        .OrderBy(path => path)
+                        .FirstOrDefault();
+
+                    if (!string.IsNullOrEmpty(installer))
+                    {
+                        break;
+                    }
+                }
+            }
+
+            if (string.IsNullOrEmpty(installer))
+            {
+                log.Report("مفيش ملف تثبيت في مجلد " + folderName + "، تم تخطي " + title + ".");
+                return;
+            }
+
+            token.ThrowIfCancellationRequested();
+            log.Report("تثبيت " + title + " من " + Path.GetFileName(installer) + "...");
+
+            try
+            {
+                ProcessStartInfo startInfo;
+                if (installer!.EndsWith(".msi", StringComparison.OrdinalIgnoreCase))
+                {
+                    startInfo = new ProcessStartInfo
+                    {
+                        FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe"),
+                        Arguments = "/i \"" + installer + "\" " + arguments,
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    };
+                }
+                else
+                {
+                    startInfo = new ProcessStartInfo
+                    {
+                        FileName = installer,
+                        Arguments = arguments,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        WorkingDirectory = folder
+                    };
+                }
+
+                using Process? process = Process.Start(startInfo);
+                if (process != null)
+                {
+                    process.WaitForExit();
+                    if (process.HasExited && (process.ExitCode == 0 || process.ExitCode == 3010 || process.ExitCode == 1641))
+                    {
+                        log.Report("تم تثبيت " + title + ".");
+                    }
+                    else
+                    {
+                        log.Report("تثبيت " + title + " رجع بكود " + (process.HasExited ? process.ExitCode : -1).ToString() + ".");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Report("فشل تثبيت " + title + ": " + ex.Message);
+            }
         }
 
         private static bool InstallOffice(InstallResult result, IProgress<string> log, CancellationToken token)
