@@ -420,7 +420,7 @@ namespace IcsDesktopSetup
                 return true;
             }
 
-            string candidate = Path.Combine(AppContext.BaseDirectory, "Office");
+            string candidate = System.IO.Path.Combine(AppContext.BaseDirectory, "Office");
             if (OfficeInstaller.IsValidOfficeFolder(candidate))
             {
                 _officeFolder = candidate;
