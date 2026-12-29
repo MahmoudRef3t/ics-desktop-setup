@@ -88,7 +88,7 @@ namespace IcsDesktopSetup
                     {
                         string? path = key.GetValue("Path") as string;
                         folder = path ?? string.Empty;
-                        evidence = "HKLM\\" + OfficeToolsKey + (string.IsNullOrWhiteSpace(path) ? string.Empty : " = " + path);
+                        evidence = "HKLM\\" + OfficeToolsKey;
                         return true;
                     }
                 }
@@ -99,7 +99,7 @@ namespace IcsDesktopSetup
             }
 
             folder = string.Empty;
-            evidence = "مفيش مفتاح HKLM\\" + OfficeToolsKey;
+            evidence = "HKLM\\" + OfficeToolsKey;
             return false;
         }
 
