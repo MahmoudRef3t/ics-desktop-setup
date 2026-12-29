@@ -678,7 +678,7 @@ namespace IcsDesktopSetup
             _subtitleLabel.Location = new Point(SurfaceWidth - pad - subtitleWidth, pad + titleHeight + S(2));
 
             Size chipText = TextRenderer.MeasureText(_countLabel.Text, CountFont);
-            _countLabel.Size = new Size(chipText.Width + S(20), chipText.Height + S(8));
+            _countLabel.Size = new Size(chipText.Width + S(36), chipText.Height + S(10));
             _countLabel.Location = new Point(pad, pad + ((titleHeight + S(2) + subtitleHeight) - _countLabel.Height) / 2);
             _countLabel.TextAlign = ContentAlignment.MiddleCenter;
             _countLabel.ImageAlign = ContentAlignment.MiddleCenter;
