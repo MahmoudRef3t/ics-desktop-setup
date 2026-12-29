@@ -770,9 +770,9 @@ namespace IcsDesktopSetup
             _colorT[index] = hadState ? 0 : 1;
 
             _pills[index].Text = result.Installed ? "متثبت" : "مش متثبت";
-            Size pillText = TextRenderer.MeasureText(_pills[index].Text, PillFont);
-            _pillW[index] = pillText.Width + S(28);
-            _pillH[index] = pillText.Height + S(12);
+            Size pillSize = TextRenderer.MeasureText(_pills[index].Text, PillFont);
+            _pillW[index] = pillSize.Width + S(28);
+            _pillH[index] = pillSize.Height + S(12);
             _pills[index].Size = new Size(_pillW[index], _pillH[index]);
             _glyphS[index] = Math.Max(S(24), _pillH[index]);
             _glyphLeft[index] = SurfaceWidth - Margin - _glyphS[index];
