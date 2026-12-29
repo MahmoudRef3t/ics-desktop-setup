@@ -26,64 +26,48 @@ namespace IcsDesktopSetup
                 return;
             }
 
-            if (!IsElevated())
-            {
-                DialogResult answer = MessageBox.Show(
-                    "البرنامج محتاج صلاحيات مسؤول (Administrator) عشان ينسخ الملفات في Program Files ويسجّل مكونات النظام.\n\nتحب أعيد تشغيله كمسؤول؟",
-                    "ICS Desktop Setup",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Warning,
-                    MessageBoxDefaultButton.Button1,
-                    MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign);
+            bool elevatedInstall = HasFlag(args, "--elevated-install");
+            string? source = ReadArgument(args, "--source");
+            string? target = ReadArgument(args, "--target");
+            string? options = ReadArgument(args, "--options");
 
-                if (answer == DialogResult.Yes)
+            using MainForm form = new MainForm();
+
+            if (!string.IsNullOrWhiteSpace(source) || !string.IsNullOrWhiteSpace(target))
+            {
+                form.ApplyStartupPaths(source, target);
+            }
+
+            string? officeFolder = ReadArgument(args, "--office");
+            if (!string.IsNullOrWhiteSpace(officeFolder))
+            {
+                form.SetOfficeFolder(officeFolder);
+            }
+
+            if (!string.IsNullOrWhiteSpace(options))
+            {
+                form.ApplyOptions(InstallOptionsText.FromArgument(options));
+            }
+
+            if (elevatedInstall)
+            {
+                form.Shown += (sender, eventArgs) => form.StartInstallFromArguments();
+            }
+
+            Application.Run(form);
+        }
+
+        private static bool HasFlag(string[] args, string name)
+        {
+            foreach (string arg in args)
+            {
+                if (string.Equals(arg, name, StringComparison.OrdinalIgnoreCase))
                 {
-                    RestartElevated();
+                    return true;
                 }
-
-                return;
             }
 
-            Application.Run(new MainForm());
-        }
-
-        private static bool IsElevated()
-        {
-            try
-            {
-                using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-                WindowsPrincipal principal = new WindowsPrincipal(identity);
-                return principal.IsInRole(WindowsBuiltInRole.Administrator);
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
-        private static void RestartElevated()
-        {
-            try
-            {
-                ProcessStartInfo startInfo = new ProcessStartInfo
-                {
-                    FileName = Application.ExecutablePath,
-                    UseShellExecute = true,
-                    Verb = "runas"
-                };
-
-                Process.Start(startInfo);
-            }
-            catch (Exception)
-            {
-                MessageBox.Show(
-                    "مقدرتش أعيد التشغيل بصلاحيات مسؤول. اقفل البرنامج وافتحه بـ Run as administrator.",
-                    "ICS Desktop Setup",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error,
-                    MessageBoxDefaultButton.Button1,
-                    MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign);
-            }
+            return false;
         }
 
         private static void CaptureScreenshot(string path, string? source, string? target)

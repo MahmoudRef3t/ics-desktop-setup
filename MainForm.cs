@@ -44,6 +44,7 @@ namespace IcsDesktopSetup
         private CancellationTokenSource? _cts;
         private bool _installing;
         private bool _targetWasSuggested;
+        private string? _officeFolder;
 
         public MainForm()
         {
@@ -644,6 +645,12 @@ namespace IcsDesktopSetup
             };
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96F));
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+
+            if (item.Key == "office")
+            {
+                row.ColumnCount = 3;
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 104F));
+            }
             row.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
             row.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
 
@@ -686,6 +693,21 @@ namespace IcsDesktopSetup
             row.SetRowSpan(chip, 2);
             row.Controls.Add(title, 1, 0);
             row.Controls.Add(detail, 1, 1);
+
+            if (item.Key == "office")
+            {
+                Button browseOffice = new Button
+                {
+                    Text = "استعراض...",
+                    Dock = DockStyle.Fill,
+                    Margin = new Padding(6, 4, 0, 4)
+                };
+                StyleSecondaryButton(browseOffice);
+                browseOffice.Click += OfficeBrowse_Click;
+                row.Controls.Add(browseOffice, 2, 0);
+                row.SetRowSpan(browseOffice, 2);
+            }
+
             return row;
         }
 
@@ -831,6 +853,30 @@ namespace IcsDesktopSetup
             }
         }
 
+        private void OfficeBrowse_Click(object? sender, EventArgs e)
+        {
+            using FolderBrowserDialog dialog = new FolderBrowserDialog
+            {
+                Description = "اختار مجلد Office (فيه setup.exe و install.xml)",
+                UseDescriptionForTitle = true,
+                ShowNewFolderButton = false
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(dialog.SelectedPath))
+            {
+                return;
+            }
+
+            string folder = dialog.SelectedPath;
+            if (!File.Exists(Path.Combine(folder, "setup.exe")) || !File.Exists(Path.Combine(folder, "install.xml")))
+            {
+                ShowWarning("المجلد لازم يكون فيه setup.exe و install.xml.");
+                return;
+            }
+
+            SetOfficeFolder(folder);
+        }
+
         private void BrowseTarget_Click(object? sender, EventArgs e)
         {
             using FolderBrowserDialog dialog = new FolderBrowserDialog
@@ -878,6 +924,22 @@ namespace IcsDesktopSetup
             await RunInstallAsync();
         }
 
+        public void SetOfficeFolder(string? folder)
+        {
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                return;
+            }
+
+            _officeFolder = folder;
+            if (_probe != null)
+            {
+                _probe.OfficeFolder = true;
+                _probe.OfficeCustomFolder = folder;
+                RefreshChecklist();
+            }
+        }
+
         public void ApplyOptions(InstallOptions options)
         {
             _chkDesktop.Checked = options.DesktopShortcut;
@@ -923,7 +985,8 @@ namespace IcsDesktopSetup
                 RegisterComponents = _chkRegister.Checked,
                 InstallMissingPrerequisites = _chkPrereq.Checked,
                 LaunchAfterInstall = _chkLaunch.Checked,
-                PinToTaskbar = _chkPin.Checked
+                PinToTaskbar = _chkPin.Checked,
+                OfficeFolderPath = _officeFolder
             };
         }
 
@@ -932,7 +995,8 @@ namespace IcsDesktopSetup
             string arguments =
                 "--elevated-install --source " + Quote(_txtSource.Text.Trim()) +
                 " --target " + Quote(_txtTarget.Text.Trim()) +
-                " --options " + Quote(CollectOptions().ToArgument());
+                " --options " + Quote(CollectOptions().ToArgument()) +
+                (string.IsNullOrWhiteSpace(_officeFolder) ? string.Empty : " --office " + Quote(_officeFolder!));
 
             string error;
             if (Elevation.TryRelaunch(arguments, out error))
