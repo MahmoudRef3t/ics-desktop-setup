@@ -167,7 +167,7 @@ namespace IcsDesktopSetup
                 RowCount = 1,
                 Padding = new Padding(20, 18, 20, 14)
             };
-            content.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 400F));
+            content.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 430F));
             content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             content.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
@@ -646,7 +646,7 @@ namespace IcsDesktopSetup
                 Margin = new Padding(0, 0, 0, 6),
                 Padding = new Padding(0)
             };
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96F));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 84F));
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             row.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
             row.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
@@ -707,7 +707,7 @@ namespace IcsDesktopSetup
                 {
                     Text = "استعراض مجلد Office",
                     AutoSize = false,
-                    Size = new Size(190, 26),
+                    Size = new Size(152, 26),
                     Anchor = AnchorStyles.Left | AnchorStyles.Top,
                     Location = new Point(0, 4)
                 };
