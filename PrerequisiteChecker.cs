@@ -14,6 +14,8 @@ namespace IcsDesktopSetup
         public string Evidence { get; set; } = string.Empty;
 
         public bool Installed { get; set; }
+
+        public string Path { get; set; } = string.Empty;
     }
 
     public static class OfficeCheck
@@ -30,16 +32,19 @@ namespace IcsDesktopSetup
                 Key = "office-shared",
                 Title = "Office Shared Features (mso.dll)",
                 Installed = msoPath != null,
+                Path = msoPath ?? MsoDllExpectedPath(),
                 Evidence = msoPath ?? ("مش موجود في " + MsoDllExpectedPath())
             });
 
             string toolsEvidence;
-            bool toolsInstalled = OfficeToolsInstalled(out toolsEvidence);
+            string toolsFolder;
+            bool toolsInstalled = OfficeToolsInstalled(out toolsEvidence, out toolsFolder);
             results.Add(new CheckResult
             {
                 Key = "office-tools",
                 Title = "Office 2010 Tools",
                 Installed = toolsInstalled,
+                Path = toolsFolder,
                 Evidence = toolsEvidence
             });
 
@@ -68,6 +73,11 @@ namespace IcsDesktopSetup
 
         public static bool OfficeToolsInstalled(out string evidence)
         {
+            return OfficeToolsInstalled(out evidence, out _);
+        }
+
+        public static bool OfficeToolsInstalled(out string evidence, out string folder)
+        {
             foreach (RegistryView view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
             {
                 try
@@ -77,6 +87,7 @@ namespace IcsDesktopSetup
                     if (key != null)
                     {
                         string? path = key.GetValue("Path") as string;
+                        folder = path ?? string.Empty;
                         evidence = "HKLM\\" + OfficeToolsKey + (string.IsNullOrWhiteSpace(path) ? string.Empty : " = " + path);
                         return true;
                     }
@@ -87,6 +98,7 @@ namespace IcsDesktopSetup
                 }
             }
 
+            folder = string.Empty;
             evidence = "مفيش مفتاح HKLM\\" + OfficeToolsKey;
             return false;
         }
