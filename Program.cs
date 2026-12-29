@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -87,40 +88,86 @@ namespace IcsDesktopSetup
 
         private static void CaptureScreenshot(string path, string? source, string? target)
         {
-            using MainForm form = new MainForm();
-            form.ApplyStartupPaths(source, target);
-            form.Show();
-            form.Activate();
-
-            for (int i = 0; i < 40; i++)
+            string logPath = path + ".log";
+            List<string> trace = new List<string>();
+            try
             {
-                Application.DoEvents();
-                Thread.Sleep(50);
-            }
+                trace.Add("start");
+                using MainForm form = new MainForm();
+                trace.Add("form created");
+                form.ApplyStartupPaths(source, target);
+                trace.Add("paths applied");
+                form.Show();
+                trace.Add("shown " + form.Width.ToString() + "x" + form.Height.ToString());
+                form.Activate();
 
-            using (Bitmap bitmap = new Bitmap(form.Width, form.Height))
-            {
-                form.DrawToBitmap(bitmap, new Rectangle(0, 0, form.Width, form.Height));
-                string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
-                if (!string.IsNullOrEmpty(folder))
+                for (int i = 0; i < 40; i++)
                 {
-                    Directory.CreateDirectory(folder);
+                    Application.DoEvents();
+                    Thread.Sleep(50);
                 }
 
-                bitmap.Save(path, ImageFormat.Png);
-            }
+                trace.Add("messages pumped");
+                using (Bitmap bitmap = new Bitmap(form.Width, form.Height))
+                {
+                    form.DrawToBitmap(bitmap, new Rectangle(0, 0, form.Width, form.Height));
+                    trace.Add("drawn");
+                    string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
+                    if (!string.IsNullOrEmpty(folder))
+                    {
+                        Directory.CreateDirectory(folder);
+                    }
 
-            form.Close();
+                    bitmap.Save(path, ImageFormat.Png);
+                    trace.Add("saved " + new FileInfo(path).Length.ToString() + " bytes");
+                }
+
+                form.Close();
+            }
+            catch (Exception ex)
+            {
+                trace.Add("ERROR " + ex.ToString());
+                Environment.ExitCode = 1;
+            }
+            finally
+            {
+                try
+                {
+                    File.WriteAllLines(logPath, trace.ToArray());
+                }
+                catch (Exception)
+                {
+                    // Nothing else we can do without a console.
+                }
+            }
         }
 
         private static string? ReadArgument(string[] args, string name)
         {
             for (int i = 0; i < args.Length - 1; i++)
             {
-                if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
                 {
-                    return args[i + 1];
+                    continue;
                 }
+
+                System.Text.StringBuilder value = new System.Text.StringBuilder();
+                for (int j = i + 1; j < args.Length; j++)
+                {
+                    if (args[j].StartsWith("--", StringComparison.Ordinal))
+                    {
+                        break;
+                    }
+
+                    if (value.Length > 0)
+                    {
+                        value.Append(' ');
+                    }
+
+                    value.Append(args[j]);
+                }
+
+                return value.ToString();
             }
 
             return null;

@@ -96,10 +96,24 @@ namespace IcsDesktopSetup
             root.Controls.Add(BuildFooter(), 0, 2);
 
             Controls.Add(root);
+            DisableMirroring(root);
 
             FormClosing += MainForm_FormClosing;
 
             ResumeLayout(true);
+        }
+
+        private static void DisableMirroring(Control parent)
+        {
+            foreach (Control child in parent.Controls)
+            {
+                if (child is TableLayoutPanel || child is Panel)
+                {
+                    child.RightToLeft = RightToLeft.No;
+                }
+
+                DisableMirroring(child);
+            }
         }
 
         private Control BuildHeader()
@@ -152,7 +166,7 @@ namespace IcsDesktopSetup
                 RowCount = 1,
                 Padding = new Padding(20, 18, 20, 14)
             };
-            content.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 366F));
+            content.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 400F));
             content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             content.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
@@ -637,7 +651,7 @@ namespace IcsDesktopSetup
             {
                 Text = item.Title,
                 Location = new Point(104, 8),
-                Size = new Size(200, 20),
+                Size = new Size(250, 20),
                 TextAlign = ContentAlignment.MiddleRight,
                 RightToLeft = RightToLeft.No,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
@@ -649,7 +663,7 @@ namespace IcsDesktopSetup
             {
                 Text = item.Detail,
                 Location = new Point(104, 28),
-                Size = new Size(200, 18),
+                Size = new Size(250, 18),
                 TextAlign = ContentAlignment.MiddleRight,
                 RightToLeft = RightToLeft.No,
                 Font = new Font("Segoe UI", 8.5F),
