@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace IcsDesktopSetup
 {
@@ -126,7 +127,7 @@ namespace IcsDesktopSetup
                     return false;
                 }
 
-                return Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly).Length > 0;
+                return Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly).Any();
             }
             catch (Exception)
             {
