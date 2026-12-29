@@ -44,6 +44,8 @@ namespace IcsDesktopSetup
 
         public bool OfficeFolder { get; set; }
 
+        public string? OfficeCustomFolder { get; set; }
+
         public bool AceFolder { get; set; }
 
         public bool CrystalFolder { get; set; }
@@ -109,7 +111,9 @@ namespace IcsDesktopSetup
             {
                 Key = "office",
                 Title = "Office Shared Features (mso.dll)",
-                Detail = probe.OfficeInstalled ? "mso.dll" : MissingHint("Office"),
+                Detail = probe.OfficeInstalled
+                    ? "mso.dll"
+                    : (string.IsNullOrWhiteSpace(probe.OfficeCustomFolder) ? MissingHint("Office") : probe.OfficeCustomFolder!),
                 State = ResolveState(probe.OfficeInstalled, probe.OfficeFolder, allowAutoInstall)
             });
 
