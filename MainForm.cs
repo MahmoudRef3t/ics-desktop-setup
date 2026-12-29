@@ -699,8 +699,10 @@ namespace IcsDesktopSetup
                 Button browseOffice = new Button
                 {
                     Text = "استعراض مجلد Office",
-                    Dock = DockStyle.Fill,
-                    Margin = new Padding(6, 2, 0, 4)
+                    Dock = DockStyle.None,
+                    Size = new Size(190, 26),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left,
+                    Margin = new Padding(6, 2, 0, 0)
                 };
                 StyleSecondaryButton(browseOffice);
                 browseOffice.Font = new Font("Segoe UI", 8.5F);
