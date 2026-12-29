@@ -2,7 +2,6 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Principal;
-using System.Windows.Forms;
 
 namespace IcsDesktopSetup
 {
@@ -29,7 +28,7 @@ namespace IcsDesktopSetup
             {
                 ProcessStartInfo startInfo = new ProcessStartInfo
                 {
-                    FileName = Application.ExecutablePath,
+                    FileName = Environment.ProcessPath ?? string.Empty,
                     Arguments = arguments,
                     UseShellExecute = true,
                     Verb = "runas",
