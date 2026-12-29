@@ -20,6 +20,7 @@ namespace IcsDesktopSetup
             Application.SetCompatibleTextRenderingDefault(false);
 
             MainForm.DemoLong = HasFlag(args, "--demo-long");
+            MainForm.DemoDpi = HasFlag(args, "--demo-dpi150");
 
             string? screenshotPath = ReadArgument(args, "--screenshot");
             if (!string.IsNullOrEmpty(screenshotPath))
