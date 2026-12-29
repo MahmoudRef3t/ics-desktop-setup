@@ -66,7 +66,6 @@ namespace IcsDesktopSetup
                 trace.Add("start");
                 using MainForm form = new MainForm();
                 trace.Add("form created");
-                form.ApplyStartupPaths(source, target);
                 trace.Add("paths applied");
                 form.Show();
                 trace.Add("shown " + form.Width.ToString() + "x" + form.Height.ToString());
