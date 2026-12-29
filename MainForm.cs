@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -22,8 +23,6 @@ namespace IcsDesktopSetup
         private static readonly Color DisabledBack = Color.FromArgb(229, 231, 235);
         private static readonly Color DisabledText = Color.FromArgb(100, 116, 139);
 
-        // One place for the three states. Installed: #DCFCE7 / #15803D / circle #16A34A.
-        // Missing: #FEF3C7 / #B45309 / circle #D97706. Unknown: #E2E8F0 / #475569 / circle #94A3B8.
         private static readonly Color InstalledPillBack = ColorTranslator.FromHtml("#DCFCE7");
         private static readonly Color InstalledPillText = ColorTranslator.FromHtml("#15803D");
         private static readonly Color InstalledCircle = ColorTranslator.FromHtml("#16A34A");
@@ -33,14 +32,13 @@ namespace IcsDesktopSetup
         private static readonly Color UnknownPillBack = ColorTranslator.FromHtml("#E2E8F0");
         private static readonly Color UnknownPillText = ColorTranslator.FromHtml("#475569");
         private static readonly Color UnknownCircle = ColorTranslator.FromHtml("#94A3B8");
-        private static readonly Color CircleGlyphText = Color.White;
 
         private static readonly Font HeaderFont = new Font("Segoe UI", 12.5F, FontStyle.Bold);
         private static readonly Font CountFont = new Font("Segoe UI", 9F);
         private static readonly Font NameFont = new Font("Segoe UI", 11F, FontStyle.Bold);
         private static readonly Font EvidenceFont = new Font("Segoe UI", 8.5F);
+        private static readonly Font LinkFont = new Font("Segoe UI", 8.5F, FontStyle.Underline);
         private static readonly Font PillFont = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-        private static readonly Font GlyphFont = new Font("Segoe UI", 10F, FontStyle.Bold);
         private static readonly Font ButtonFont = new Font("Segoe UI", 10F, FontStyle.Bold);
         private static readonly Font QuietFont = new Font("Segoe UI", 9.5F);
 
@@ -49,10 +47,12 @@ namespace IcsDesktopSetup
         private const int SurfaceTop = 20;
         private const int SurfaceWidth = 852;
         private const int HeaderHeight = 56;
-        private const int RowHeight = 76;
-        private const int SurfaceHeight = HeaderHeight + RowHeight + 1 + RowHeight;
         private const int GlyphSize = 28;
+        private const int TextRight = SurfaceWidth - 68;
         private const int RowTextWidth = SurfaceWidth - Margin - 68;
+        private const int MinRowHeight = 76;
+
+        public static bool DemoLong { get; set; }
 
         private sealed class Anim
         {
@@ -66,8 +66,12 @@ namespace IcsDesktopSetup
         private readonly Panel _surface = new Panel();
         private readonly Label _countLabel = new Label();
         private readonly ProgressBar _spinner = new ProgressBar();
+        private readonly Panel _headerLine = new Panel();
+        private readonly Panel _rowLine = new Panel();
+        private readonly Panel[] _borders = new Panel[4];
         private readonly Label[] _names = new Label[2];
         private readonly Label[] _evidences = new Label[2];
+        private readonly Label[] _notes = new Label[2];
         private readonly Label[] _pills = new Label[2];
         private readonly Label[] _glyphs = new Label[2];
 
@@ -84,11 +88,11 @@ namespace IcsDesktopSetup
         private readonly double[] _rowFade = { 1, 1 };
         private readonly double[] _rowSlide = { 0, 0 };
         private readonly double[] _glyphScale = { 1, 1 };
-        private readonly int[] _nameLeft = new int[2];
-        private readonly int[] _evidenceLeft = new int[2];
-        private readonly int[] _pillTop = new int[2];
+        private readonly int[] _rowHeight = new int[2];
         private readonly int[] _nameTop = new int[2];
         private readonly int[] _evidenceTop = new int[2];
+        private readonly int[] _noteTop = new int[2];
+        private readonly int[] _pillTop = new int[2];
         private readonly int[] _glyphTop = new int[2];
         private readonly int[] _glyphLeft = new int[2];
         private readonly string[] _glyphChar = { string.Empty, string.Empty };
@@ -98,7 +102,6 @@ namespace IcsDesktopSetup
         private readonly List<Anim> _anims = new List<Anim>();
         private readonly System.Windows.Forms.Timer _animTimer = new System.Windows.Forms.Timer { Interval = 15 };
 
-        private readonly ToolTip _tip = new ToolTip();
         private readonly TextBox _log = new TextBox();
         private readonly Button _installButton = new Button();
         private readonly Button _refreshButton = new Button();
@@ -106,8 +109,6 @@ namespace IcsDesktopSetup
         private List<CheckResult> _results = new List<CheckResult>();
         private CancellationTokenSource? _cts;
         private string? _officeFolder;
-        public static bool DemoLong { get; set; }
-
         private bool _installing;
         private bool _checking;
         private bool _canInstall;
@@ -158,17 +159,28 @@ namespace IcsDesktopSetup
             Font = CountFont;
 
             _surface.Location = new Point(SurfaceLeft, SurfaceTop);
-            _surface.Size = new Size(SurfaceWidth, SurfaceHeight);
+            _surface.Size = new Size(SurfaceWidth, 300);
             _surface.BackColor = SurfaceBack;
             Controls.Add(_surface);
 
-            AddBorder(SurfaceLeft, SurfaceTop, SurfaceWidth, 1);
-            AddBorder(SurfaceLeft, SurfaceTop + SurfaceHeight - 1, SurfaceWidth, 1);
-            AddBorder(SurfaceLeft, SurfaceTop, 1, SurfaceHeight);
-            AddBorder(SurfaceLeft + SurfaceWidth - 1, SurfaceTop, 1, SurfaceHeight);
+            for (int i = 0; i < 4; i++)
+            {
+                _borders[i] = new Panel { BackColor = BorderLine };
+                Controls.Add(_borders[i]);
+            }
 
-            Label header = MakeText("مكوّنات Office", HeaderFont, TextDark, SurfaceWidth - Margin, 15, 400);
+            Label header = new Label
+            {
+                AutoSize = true,
+                RightToLeft = RightToLeft.Yes,
+                TextAlign = ContentAlignment.MiddleRight,
+                Font = HeaderFont,
+                ForeColor = TextDark,
+                Text = "مكوّنات Office",
+                Location = new Point(24, 15)
+            };
             _surface.Controls.Add(header);
+            header.Location = new Point(TextRight - header.PreferredWidth, 15);
 
             _countLabel.AutoSize = true;
             _countLabel.RightToLeft = RightToLeft.Yes;
@@ -186,24 +198,18 @@ namespace IcsDesktopSetup
             _spinner.Visible = false;
             _surface.Controls.Add(_spinner);
 
-            Panel headerLine = new Panel
-            {
-                Location = new Point(0, HeaderHeight),
-                Size = new Size(SurfaceWidth, 1),
-                BackColor = HairLine
-            };
-            _surface.Controls.Add(headerLine);
+            _headerLine.Location = new Point(0, HeaderHeight);
+            _headerLine.Size = new Size(SurfaceWidth, 1);
+            _headerLine.BackColor = HairLine;
+            _surface.Controls.Add(_headerLine);
 
-            BuildRow(0, HeaderHeight);
-            BuildRow(1, HeaderHeight + RowHeight + 1);
+            BuildRow(0);
+            BuildRow(1);
 
-            Panel rowLine = new Panel
-            {
-                Location = new Point(0, HeaderHeight + RowHeight),
-                Size = new Size(SurfaceWidth, 1),
-                BackColor = HairLine
-            };
-            _surface.Controls.Add(rowLine);
+            _rowLine.Location = new Point(0, HeaderHeight);
+            _rowLine.Size = new Size(SurfaceWidth, 1);
+            _rowLine.BackColor = HairLine;
+            _surface.Controls.Add(_rowLine);
 
             _log.Location = new Point(Margin, 252);
             _log.Size = new Size(SurfaceWidth, 56);
@@ -249,31 +255,12 @@ namespace IcsDesktopSetup
             ResumeLayout(true);
         }
 
-        private void AddBorder(int left, int top, int width, int height)
-        {
-            Panel line = new Panel
-            {
-                Location = new Point(left, top),
-                Size = new Size(width, height),
-                BackColor = BorderLine
-            };
-            Controls.Add(line);
-        }
-
-        private void LayoutBottomBar()
-        {
-            int bottom = ClientSize.Height - Margin;
-            _installButton.Location = new Point(ClientSize.Width - Margin - _installButton.Width, bottom - _installButton.Height);
-            _refreshButton.Location = new Point(Margin, bottom - _refreshButton.Height);
-        }
-
-        private void BuildRow(int index, int top)
+        private void BuildRow(int index)
         {
             Label pill = new Label
             {
                 AutoSize = false,
                 Size = new Size(88, 30),
-                Location = new Point(Margin, top + 23),
                 TextAlign = ContentAlignment.MiddleCenter,
                 ImageAlign = ContentAlignment.MiddleCenter,
                 RightToLeft = RightToLeft.Yes,
@@ -288,45 +275,101 @@ namespace IcsDesktopSetup
             {
                 AutoSize = false,
                 Size = new Size(GlyphSize, GlyphSize),
-                Location = new Point(SurfaceWidth - Margin - GlyphSize, top + 24),
                 TextAlign = ContentAlignment.MiddleCenter,
                 ImageAlign = ContentAlignment.MiddleCenter,
-                Font = GlyphFont,
                 BackColor = SurfaceBack,
                 Text = string.Empty
             };
             _surface.Controls.Add(glyph);
             _glyphs[index] = glyph;
+            _glyphLeft[index] = SurfaceWidth - Margin - GlyphSize;
 
-            Label name = MakeText(string.Empty, NameFont, TextDark, SurfaceWidth - 68, top + 15, RowTextWidth);
+            Label name = MakeRowLabel(NameFont, TextDark, false);
             _surface.Controls.Add(name);
             _names[index] = name;
 
-            Label evidence = MakeText(string.Empty, EvidenceFont, TextMuted, SurfaceWidth - 68, top + 41, RowTextWidth);
+            Label evidence = MakeRowLabel(LinkFont, Primary, false);
+            evidence.Cursor = Cursors.Hand;
+            evidence.Click += Evidence_Click;
             _surface.Controls.Add(evidence);
             _evidences[index] = evidence;
 
-            _pillTop[index] = top + 23;
-            _nameTop[index] = top + 15;
-            _evidenceTop[index] = top + 41;
-            _glyphTop[index] = top + 24;
-            _glyphLeft[index] = SurfaceWidth - Margin - GlyphSize;
-            _nameLeft[index] = SurfaceWidth - 68;
-            _evidenceLeft[index] = SurfaceWidth - 68;
+            Label note = MakeRowLabel(EvidenceFont, TextMuted, true);
+            _surface.Controls.Add(note);
+            _notes[index] = note;
 
-            // Neutral grey until a real result lands, so no paint ever falls back to black.
             _pillBackBase[index] = UnknownPillBack;
             _pillForeBase[index] = UnknownPillText;
             _glyphBackBase[index] = UnknownCircle;
-            _glyphForeBase[index] = CircleGlyphText;
+            _glyphForeBase[index] = Color.White;
             _pillBackPrev[index] = UnknownPillBack;
             _pillForePrev[index] = UnknownPillText;
             _glyphBackPrev[index] = UnknownCircle;
-            _glyphForePrev[index] = CircleGlyphText;
+            _glyphForePrev[index] = Color.White;
             _colorT[index] = 1;
-            _pills[index].BackColor = SurfaceBack;
-            _pills[index].ForeColor = UnknownPillText;
-            _glyphs[index].BackColor = SurfaceBack;
+        }
+
+        private static Label MakeRowLabel(Font font, Color color, bool muted)
+        {
+            return new Label
+            {
+                AutoSize = false,
+                RightToLeft = RightToLeft.Yes,
+                TextAlign = ContentAlignment.MiddleRight,
+                Font = font,
+                ForeColor = color,
+                Width = RowTextWidth,
+                Height = 18,
+                Text = string.Empty,
+                UseMnemonic = false
+            };
+        }
+
+        private void Evidence_Click(object? sender, EventArgs e)
+        {
+            if (sender is Label label && label.Tag is string path && !string.IsNullOrWhiteSpace(path))
+            {
+                OpenInExplorer(path);
+            }
+        }
+
+        private void OpenInExplorer(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true });
+                }
+                else if (Directory.Exists(path))
+                {
+                    Process.Start(new ProcessStartInfo("explorer.exe", "\"" + path + "\"") { UseShellExecute = true });
+                }
+                else
+                {
+                    ShowInfo("المسار ده مش موجود على الجهاز: " + path, MessageBoxIcon.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                ShowInfo("مقدرتش أفتح المسار: " + ex.Message, MessageBoxIcon.Warning);
+            }
+        }
+
+        private static Color Blend(Color from, Color to, double t)
+        {
+            if (t < 0) t = 0;
+            if (t > 1) t = 1;
+            return Color.FromArgb(
+                (int)Math.Round(from.R + ((to.R - from.R) * t)),
+                (int)Math.Round(from.G + ((to.G - from.G) * t)),
+                (int)Math.Round(from.B + ((to.B - from.B) * t)));
+        }
+
+        private static double EaseOut(double t)
+        {
+            double left = 1 - t;
+            return 1 - (left * left * left);
         }
 
         private static Bitmap MakePillImage(int width, int height, Color fill)
@@ -367,7 +410,6 @@ namespace IcsDesktopSetup
 
                 if (glyph == "check")
                 {
-                    // Drawn as lines, not a font character, so no font can turn it into a box.
                     using (Pen pen = new Pen(Color.White, Math.Max(1.6f, size * 0.09f)))
                     {
                         pen.StartCap = LineCap.Round;
@@ -400,51 +442,9 @@ namespace IcsDesktopSetup
             return bitmap;
         }
 
-        private static Label MakeText(string text, Font font, Color color, int rightEdge, int top, int maxWidth)
-        {
-            Label label = new Label
-            {
-                AutoSize = true,
-                RightToLeft = RightToLeft.Yes,
-                TextAlign = ContentAlignment.MiddleRight,
-                Font = font,
-                ForeColor = color,
-                Text = text,
-                MaximumSize = new Size(maxWidth, 0)
-            };
-
-            Size preferred = label.GetPreferredSize(new Size(maxWidth, 0));
-            label.Size = preferred;
-            label.Location = new Point(Math.Max(0, rightEdge - preferred.Width), top);
-            return label;
-        }
-
-        private static Color Blend(Color from, Color to, double t)
-        {
-            if (t < 0) t = 0;
-            if (t > 1) t = 1;
-            return Color.FromArgb(
-                (int)Math.Round(from.R + ((to.R - from.R) * t)),
-                (int)Math.Round(from.G + ((to.G - from.G) * t)),
-                (int)Math.Round(from.B + ((to.B - from.B) * t)));
-        }
-
-        private static double EaseOut(double t)
-        {
-            double left = 1 - t;
-            return 1 - (left * left * left);
-        }
-
         private void RunAnim(double durationMs, double delayMs, Action<double> apply, Action? done = null)
         {
-            _anims.Add(new Anim
-            {
-                Duration = durationMs,
-                Delay = delayMs,
-                Apply = apply,
-                Done = done
-            });
-
+            _anims.Add(new Anim { Duration = durationMs, Delay = delayMs, Apply = apply, Done = done });
             if (!_animTimer.Enabled)
             {
                 _animTimer.Start();
@@ -563,12 +563,14 @@ namespace IcsDesktopSetup
 
             _pills[index].ForeColor = pillText;
             _names[index].ForeColor = Blend(TextDark, SurfaceBack, dim);
-            _evidences[index].ForeColor = Blend(TextMuted, SurfaceBack, dim);
+            _evidences[index].ForeColor = Blend(Primary, SurfaceBack, dim);
+            _notes[index].ForeColor = Blend(TextMuted, SurfaceBack, dim);
 
             int slide = (int)Math.Round(_rowSlide[index]);
             _pills[index].Location = new Point(Margin, _pillTop[index] + slide);
-            _names[index].Location = new Point(_nameLeft[index], _nameTop[index] + slide);
-            _evidences[index].Location = new Point(_evidenceLeft[index], _evidenceTop[index] + slide);
+            _names[index].Location = new Point(Margin, _nameTop[index] + slide);
+            _evidences[index].Location = new Point(Margin, _evidenceTop[index] + slide);
+            _notes[index].Location = new Point(Margin, _noteTop[index] + slide);
 
             int size = (int)Math.Round(GlyphSize * _glyphScale[index]);
             if (size < 8)
@@ -590,61 +592,74 @@ namespace IcsDesktopSetup
             }
         }
 
-        private static string LongEvidence(int index)
+        private void LayoutRows()
         {
-            return index == 0
-                ? @"C:\Program Files (x86)\Common Files\Microsoft Shared\OFFICE14\mso.dll"
-                : @"HKLM\SOFTWARE\Microsoft\Office\14.0\Common\InstallRoot = C:\Program Files (x86)\Microsoft Office\Office14";
+            int top = HeaderHeight;
+
+            for (int i = 0; i < 2; i++)
+            {
+                Label name = _names[i];
+                Label evidence = _evidences[i];
+                Label note = _notes[i];
+
+                int nameHeight = TextRenderer.MeasureText(name.Text, NameFont, new Size(RowTextWidth, 0), TextFormatFlags.WordBreak).Height;
+                int evidenceHeight = evidence.Visible
+                    ? TextRenderer.MeasureText(evidence.Text, LinkFont, new Size(RowTextWidth, 0), TextFormatFlags.WordBreak).Height
+                    : 0;
+                int noteHeight = note.Visible
+                    ? TextRenderer.MeasureText(note.Text, EvidenceFont, new Size(RowTextWidth, 0), TextFormatFlags.WordBreak).Height
+                    : 0;
+
+                int height = 14 + nameHeight + 6 + evidenceHeight + (noteHeight > 0 ? 4 + noteHeight : 0) + 14;
+                if (height < MinRowHeight)
+                {
+                    height = MinRowHeight;
+                }
+
+                _rowHeight[i] = height;
+                _nameTop[i] = top + 14;
+                _evidenceTop[i] = _nameTop[i] + nameHeight + 6;
+                _noteTop[i] = _evidenceTop[i] + evidenceHeight + 4;
+                _pillTop[i] = top + ((height - 30) / 2);
+                _glyphTop[i] = top + ((height - GlyphSize) / 2);
+
+                name.Location = new Point(Margin, _nameTop[i]);
+                name.Size = new Size(RowTextWidth, nameHeight);
+                evidence.Location = new Point(Margin, _evidenceTop[i]);
+                evidence.Size = new Size(RowTextWidth, evidenceHeight);
+                note.Location = new Point(Margin, _noteTop[i]);
+                note.Size = new Size(RowTextWidth, noteHeight);
+
+                top += height + 1;
+            }
+
+            _rowLine.Location = new Point(0, HeaderHeight + _rowHeight[0]);
+
+            int surfaceHeight = HeaderHeight + _rowHeight[0] + 1 + _rowHeight[1];
+            _surface.Size = new Size(SurfaceWidth, surfaceHeight);
+
+            _borders[0].Location = new Point(SurfaceLeft, SurfaceTop);
+            _borders[0].Size = new Size(SurfaceWidth, 1);
+            _borders[1].Location = new Point(SurfaceLeft, SurfaceTop + surfaceHeight - 1);
+            _borders[1].Size = new Size(SurfaceWidth, 1);
+            _borders[2].Location = new Point(SurfaceLeft, SurfaceTop);
+            _borders[2].Size = new Size(1, surfaceHeight);
+            _borders[3].Location = new Point(SurfaceLeft + SurfaceWidth - 1, SurfaceTop);
+            _borders[3].Size = new Size(1, surfaceHeight);
+
+            int contentBottom = SurfaceTop + surfaceHeight + 22;
+            _log.Location = new Point(Margin, contentBottom);
+
+            int clientHeight = contentBottom + (_log.Visible ? _log.Height + 12 : 0) + _installButton.Height + Margin;
+            ClientSize = new Size(900, clientHeight);
+            LayoutBottomBar();
         }
 
-        private static string ElideMiddle(string text, Font font, int maxWidth)
+        private void LayoutBottomBar()
         {
-            if (string.IsNullOrEmpty(text))
-            {
-                return text;
-            }
-
-            if (TextRenderer.MeasureText(text, font).Width <= maxWidth)
-            {
-                return text;
-            }
-
-            const string Tail = "...";
-            int low = 0;
-            int high = text.Length;
-
-            while (low < high)
-            {
-                int keep = (low + high + 1) / 2;
-                string candidate = Shorten(text, keep, Tail);
-                if (TextRenderer.MeasureText(candidate, font).Width <= maxWidth)
-                {
-                    low = keep;
-                }
-                else
-                {
-                    high = keep - 1;
-                }
-            }
-
-            return Shorten(text, low, Tail);
-        }
-
-        private static string Shorten(string text, int keep, string tail)
-        {
-            if (keep <= 0)
-            {
-                return tail;
-            }
-
-            if (keep >= text.Length)
-            {
-                return text;
-            }
-
-            int head = (keep + 1) / 2;
-            int back = keep - head;
-            return text.Substring(0, head) + tail + text.Substring(text.Length - back);
+            int bottom = ClientSize.Height - Margin;
+            _installButton.Location = new Point(ClientSize.Width - Margin - _installButton.Width, bottom - _installButton.Height);
+            _refreshButton.Location = new Point(Margin, bottom - _refreshButton.Height);
         }
 
         private async Task RefreshChecksAsync()
@@ -682,7 +697,7 @@ namespace IcsDesktopSetup
             Color circle = result.Installed ? InstalledCircle : MissingCircle;
             bool hadState = _hasState[index];
 
-            if (_hasState[index])
+            if (hadState)
             {
                 _pillBackPrev[index] = Blend(_pillBackPrev[index], _pillBackBase[index], _colorT[index]);
                 _pillForePrev[index] = Blend(_pillForePrev[index], _pillForeBase[index], _colorT[index]);
@@ -695,13 +710,13 @@ namespace IcsDesktopSetup
                 _pillBackPrev[index] = pillBack;
                 _pillForePrev[index] = pillText;
                 _glyphBackPrev[index] = circle;
-                _glyphForePrev[index] = CircleGlyphText;
+                _glyphForePrev[index] = Color.White;
             }
 
             _pillBackBase[index] = pillBack;
             _pillForeBase[index] = pillText;
             _glyphBackBase[index] = circle;
-            _glyphForeBase[index] = CircleGlyphText;
+            _glyphForeBase[index] = Color.White;
             _colorT[index] = hadState ? 0 : 1;
 
             _pills[index].Text = result.Installed ? "متثبت" : "مش متثبت";
@@ -711,21 +726,32 @@ namespace IcsDesktopSetup
             oldGlyphImage?.Dispose();
             _lastGlyphFill[index] = Color.Empty;
 
-            Label name = _names[index];
-            name.Text = ElideMiddle(result.Title, NameFont, RowTextWidth);
-            Size nameSize = name.GetPreferredSize(new Size(RowTextWidth, 0));
-            name.Size = nameSize;
-            _nameLeft[index] = Math.Max(Margin, (SurfaceWidth - 68) - nameSize.Width);
-            _tip.SetToolTip(name, result.Title);
+            string linkPath;
+            string note;
 
-            Label evidence = _evidences[index];
-            string evidenceText = DemoLong ? LongEvidence(index) : result.Evidence;
-            evidence.Text = ElideMiddle(evidenceText, EvidenceFont, RowTextWidth);
-            Size evidenceSize = evidence.GetPreferredSize(new Size(RowTextWidth, 0));
-            evidence.Size = evidenceSize;
-            _evidenceLeft[index] = Math.Max(Margin, (SurfaceWidth - 68) - evidenceSize.Width);
-            _tip.SetToolTip(evidence, evidenceText);
+            if (DemoLong)
+            {
+                linkPath = index == 0
+                    ? @"C:\Program Files (x86)\Common Files\Microsoft Shared\OFFICE14\mso.dll"
+                    : @"C:\Program Files (x86)\Microsoft Office\Office14";
+                note = index == 1 ? @"HKLM\SOFTWARE\Microsoft\Office\14.0\Common\InstallRoot" : string.Empty;
+            }
+            else
+            {
+                linkPath = result.Path ?? string.Empty;
+                note = index == 1
+                    ? (result.Installed ? @"HKLM\" + OfficeCheck.OfficeToolsKey : string.Empty)
+                    : string.Empty;
+            }
 
+            _names[index].Text = result.Title;
+            _evidences[index].Text = linkPath;
+            _evidences[index].Tag = linkPath;
+            _evidences[index].Visible = !string.IsNullOrEmpty(linkPath);
+            _notes[index].Text = note;
+            _notes[index].Visible = !string.IsNullOrEmpty(note);
+
+            LayoutRows();
             ApplyRow(index);
         }
 
@@ -739,24 +765,22 @@ namespace IcsDesktopSetup
             bool sharedMissing = !_results[0].Installed;
             bool toolsMissing = !_results[1].Installed;
             int missing = (sharedMissing ? 1 : 0) + (toolsMissing ? 1 : 0);
+            bool anythingMissing = missing > 0;
 
             _countLabel.Text = "2 مكوّنات، " + (missing == 0 ? "كلها متثبتة" : missing == 1 ? "واحد ناقص" : "الاتنين ناقصين");
             Size countSize = _countLabel.GetPreferredSize(new Size(400, 0));
             _countLabel.Size = countSize;
             _countLabel.Location = new Point(Margin, 20);
 
-            _canInstall = sharedMissing && !_installing && !_checking;
+            _canInstall = !_installing && !_checking;
             _installButton.Text = _installing
                 ? "جاري التثبيت..."
-                : (sharedMissing ? "ثبّت الناقص" : "كل حاجة متثبتة");
-
-            // Kept enabled so the colours stay under our control; clicks are ignored when _canInstall is false.
+                : (anythingMissing ? "ثبّت الناقص" : "إعادة التثبيت");
             _installButton.BackColor = _canInstall ? Primary : DisabledBack;
             _installButton.ForeColor = _canInstall ? PrimaryText : DisabledText;
             _installButton.FlatAppearance.MouseOverBackColor = _canInstall ? Primary : DisabledBack;
             _installButton.FlatAppearance.MouseDownBackColor = _canInstall ? Primary : DisabledBack;
             _installButton.Cursor = _canInstall ? Cursors.Hand : Cursors.Default;
-            _installButton.TabStop = _canInstall;
             _refreshButton.Enabled = !_installing && !_checking;
             LayoutBottomBar();
         }
@@ -799,7 +823,7 @@ namespace IcsDesktopSetup
 
         private async void Install_Click(object? sender, EventArgs e)
         {
-            if (!_canInstall || _installing)
+            if (_installing || _checking)
             {
                 return;
             }
@@ -881,8 +905,7 @@ namespace IcsDesktopSetup
         private void SetLogVisible(bool visible)
         {
             _log.Visible = visible;
-            ClientSize = new Size(900, visible ? 384 : 320);
-            LayoutBottomBar();
+            LayoutRows();
         }
 
         private void AppendLog(string message)
