@@ -20,11 +20,20 @@ namespace IcsDesktopSetup
         private static readonly Color Primary = Color.FromArgb(76, 86, 216);
         private static readonly Color PrimaryText = Color.White;
         private static readonly Color DisabledBack = Color.FromArgb(229, 231, 235);
-        private static readonly Color DisabledText = Color.FromArgb(120, 128, 140);
-        private static readonly Color OkBack = Color.FromArgb(220, 252, 231);
-        private static readonly Color OkText = Color.FromArgb(22, 101, 52);
-        private static readonly Color BadBack = Color.FromArgb(254, 243, 199);
-        private static readonly Color BadText = Color.FromArgb(146, 64, 14);
+        private static readonly Color DisabledText = Color.FromArgb(100, 116, 139);
+
+        // One place for the three states. Installed: #DCFCE7 / #15803D / circle #16A34A.
+        // Missing: #FEF3C7 / #B45309 / circle #D97706. Unknown: #E2E8F0 / #475569 / circle #94A3B8.
+        private static readonly Color InstalledPillBack = ColorTranslator.FromHtml("#DCFCE7");
+        private static readonly Color InstalledPillText = ColorTranslator.FromHtml("#15803D");
+        private static readonly Color InstalledCircle = ColorTranslator.FromHtml("#16A34A");
+        private static readonly Color MissingPillBack = ColorTranslator.FromHtml("#FEF3C7");
+        private static readonly Color MissingPillText = ColorTranslator.FromHtml("#B45309");
+        private static readonly Color MissingCircle = ColorTranslator.FromHtml("#D97706");
+        private static readonly Color UnknownPillBack = ColorTranslator.FromHtml("#E2E8F0");
+        private static readonly Color UnknownPillText = ColorTranslator.FromHtml("#475569");
+        private static readonly Color UnknownCircle = ColorTranslator.FromHtml("#94A3B8");
+        private static readonly Color CircleGlyphText = Color.White;
 
         private static readonly Font HeaderFont = new Font("Segoe UI", 12.5F, FontStyle.Bold);
         private static readonly Font CountFont = new Font("Segoe UI", 9F);
@@ -70,6 +79,7 @@ namespace IcsDesktopSetup
         private readonly Color[] _glyphBackPrev = new Color[2];
         private readonly Color[] _glyphForePrev = new Color[2];
         private readonly double[] _colorT = new double[2];
+        private readonly bool[] _hasState = new bool[2];
         private readonly double[] _rowFade = { 1, 1 };
         private readonly double[] _rowSlide = { 0, 0 };
         private readonly double[] _glyphScale = { 1, 1 };
@@ -93,6 +103,7 @@ namespace IcsDesktopSetup
         private string? _officeFolder;
         private bool _installing;
         private bool _checking;
+        private bool _canInstall;
 
         public MainForm()
         {
@@ -293,6 +304,21 @@ namespace IcsDesktopSetup
             _glyphLeft[index] = SurfaceWidth - Margin - GlyphSize;
             _nameLeft[index] = SurfaceWidth - 68;
             _evidenceLeft[index] = SurfaceWidth - 68;
+
+            // Neutral grey until a real result lands, so no paint ever falls back to black.
+            _pillBackBase[index] = UnknownPillBack;
+            _pillForeBase[index] = UnknownPillText;
+            _glyphBackBase[index] = UnknownCircle;
+            _glyphForeBase[index] = CircleGlyphText;
+            _pillBackPrev[index] = UnknownPillBack;
+            _pillForePrev[index] = UnknownPillText;
+            _glyphBackPrev[index] = UnknownCircle;
+            _glyphForePrev[index] = CircleGlyphText;
+            _colorT[index] = 1;
+            _pills[index].BackColor = UnknownPillBack;
+            _pills[index].ForeColor = UnknownPillText;
+            _glyphs[index].BackColor = UnknownCircle;
+            _glyphs[index].ForeColor = CircleGlyphText;
         }
 
         private static void RoundCorners(Control control, int radius)
@@ -502,7 +528,9 @@ namespace IcsDesktopSetup
 
             _checking = true;
             _refreshButton.Enabled = false;
-            _installButton.Enabled = false;
+            _canInstall = false;
+            _installButton.BackColor = DisabledBack;
+            _installButton.ForeColor = DisabledText;
             StartCheckingVisuals();
 
             await Task.Delay(300);
@@ -521,16 +549,32 @@ namespace IcsDesktopSetup
 
         private void FillRow(int index, CheckResult result)
         {
-            _pillBackPrev[index] = Blend(_pillBackPrev[index], _pillBackBase[index], _colorT[index]);
-            _pillForePrev[index] = Blend(_pillForePrev[index], _pillForeBase[index], _colorT[index]);
-            _glyphBackPrev[index] = Blend(_glyphBackPrev[index], _glyphBackBase[index], _colorT[index]);
-            _glyphForePrev[index] = Blend(_glyphForePrev[index], _glyphForeBase[index], _colorT[index]);
+            Color pillBack = result.Installed ? InstalledPillBack : MissingPillBack;
+            Color pillText = result.Installed ? InstalledPillText : MissingPillText;
+            Color circle = result.Installed ? InstalledCircle : MissingCircle;
+            bool hadState = _hasState[index];
 
-            _pillBackBase[index] = result.Installed ? OkBack : BadBack;
-            _pillForeBase[index] = result.Installed ? OkText : BadText;
-            _glyphBackBase[index] = result.Installed ? OkBack : BadBack;
-            _glyphForeBase[index] = result.Installed ? OkText : BadText;
-            _colorT[index] = 0;
+            if (_hasState[index])
+            {
+                _pillBackPrev[index] = Blend(_pillBackPrev[index], _pillBackBase[index], _colorT[index]);
+                _pillForePrev[index] = Blend(_pillForePrev[index], _pillForeBase[index], _colorT[index]);
+                _glyphBackPrev[index] = Blend(_glyphBackPrev[index], _glyphBackBase[index], _colorT[index]);
+                _glyphForePrev[index] = Blend(_glyphForePrev[index], _glyphForeBase[index], _colorT[index]);
+            }
+            else
+            {
+                _hasState[index] = true;
+                _pillBackPrev[index] = pillBack;
+                _pillForePrev[index] = pillText;
+                _glyphBackPrev[index] = circle;
+                _glyphForePrev[index] = CircleGlyphText;
+            }
+
+            _pillBackBase[index] = pillBack;
+            _pillForeBase[index] = pillText;
+            _glyphBackBase[index] = circle;
+            _glyphForeBase[index] = CircleGlyphText;
+            _colorT[index] = hadState ? 0 : 1;
 
             _pills[index].Text = result.Installed ? "متثبت" : "مش متثبت";
             _glyphs[index].Text = result.Installed ? "✓" : "!";
@@ -566,12 +610,18 @@ namespace IcsDesktopSetup
             _countLabel.Size = countSize;
             _countLabel.Location = new Point(Margin, 20);
 
-            _installButton.Enabled = sharedMissing && !_installing && !_checking;
+            _canInstall = sharedMissing && !_installing && !_checking;
             _installButton.Text = _installing
                 ? "جاري التثبيت..."
                 : (sharedMissing ? "ثبّت الناقص" : "كل حاجة متثبتة");
-            _installButton.BackColor = _installButton.Enabled ? Primary : DisabledBack;
-            _installButton.ForeColor = _installButton.Enabled ? PrimaryText : DisabledText;
+
+            // Kept enabled so the colours stay under our control; clicks are ignored when _canInstall is false.
+            _installButton.BackColor = _canInstall ? Primary : DisabledBack;
+            _installButton.ForeColor = _canInstall ? PrimaryText : DisabledText;
+            _installButton.FlatAppearance.MouseOverBackColor = _canInstall ? Primary : DisabledBack;
+            _installButton.FlatAppearance.MouseDownBackColor = _canInstall ? Primary : DisabledBack;
+            _installButton.Cursor = _canInstall ? Cursors.Hand : Cursors.Default;
+            _installButton.TabStop = _canInstall;
             _refreshButton.Enabled = !_installing && !_checking;
             LayoutBottomBar();
         }
@@ -614,7 +664,7 @@ namespace IcsDesktopSetup
 
         private async void Install_Click(object? sender, EventArgs e)
         {
-            if (_installing)
+            if (!_canInstall || _installing)
             {
                 return;
             }
