@@ -48,7 +48,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path docs | Out-Null
           if (-not (Test-Path $exe)) { Write-Host "no screenshot build"; exit 0 }
           $shot = Join-Path $PWD "docs\screenshot.png"
-          $appArgs = @("--screenshot", $shot, "--source", "C:\demo\ICS_CRM", "--target", "C:\Program Files\ICS\ICS CRM")
+          $appArgs = @("--screenshot", "`"$shot`"", "--source", "`"C:\demo\ICS_CRM`"", "--target", "`"C:\Program Files\ICS\ICS CRM`"")
           $process = Start-Process -FilePath $exe -ArgumentList $appArgs -PassThru -Wait
           Write-Host "exit code: $($process.ExitCode)"
           if (Test-Path "docs\screenshot.log") { Get-Content "docs\screenshot.log" }
