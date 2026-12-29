@@ -32,7 +32,12 @@
 
                 <!-- Header -->
                 <Grid Grid.Row="0" Margin="20,18,20,16">
-                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" FlowDirection="RightToLeft">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" FlowDirection="RightToLeft">
                         <TextBlock Text="مكوّنات Office"
                                    FontSize="15"
                                    FontWeight="SemiBold"
@@ -48,6 +53,7 @@
                     </StackPanel>
 
                     <Border x:Name="CountChip"
+                            Grid.Column="0"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Center"
                             CornerRadius="999"
