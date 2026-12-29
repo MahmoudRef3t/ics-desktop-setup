@@ -175,7 +175,12 @@ namespace IcsDesktopSetup
                 : new Rectangle(0, 0, 1920, 1080);
             int maxWidth = workArea.Width - S(80);
             int maxHeight = workArea.Height - S(80);
-            int desiredWidth = S(900);
+            int desiredWidth = S(660);
+            if (desiredWidth < S(560))
+            {
+                desiredWidth = S(560);
+            }
+
             if (maxWidth > S(320) && desiredWidth > maxWidth)
             {
                 desiredWidth = maxWidth;
