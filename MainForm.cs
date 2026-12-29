@@ -605,7 +605,7 @@ namespace IcsDesktopSetup
                 };
 
                 _checklistRows.RowCount = 1;
-                _checklistRows.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));
+                _checklistRows.RowStyles.Add(new RowStyle(SizeType.Absolute, item.Key == "office" ? 94F : 60F));
                 _checklistRows.Controls.Add(placeholder, 0, 0);
 
                 _lblChecklistNote.BackColor = Color.FromArgb(248, 250, 252);
@@ -622,7 +622,7 @@ namespace IcsDesktopSetup
             foreach (RequirementItem item in _items)
             {
                 _checklistRows.RowCount = index + 1;
-                _checklistRows.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));
+                _checklistRows.RowStyles.Add(new RowStyle(SizeType.Absolute, item.Key == "office" ? 94F : 60F));
                 _checklistRows.Controls.Add(BuildRequirementRow(item), 0, index);
                 index++;
             }
@@ -634,30 +634,32 @@ namespace IcsDesktopSetup
 
         private Control BuildRequirementRow(RequirementItem item)
         {
+            bool hasOfficeButton = item.Key == "office";
+            int rowCount = hasOfficeButton ? 3 : 2;
+
             TableLayoutPanel row = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 BackColor = CardBack,
                 ColumnCount = 2,
-                RowCount = 2,
+                RowCount = rowCount,
                 Margin = new Padding(0, 0, 0, 6),
                 Padding = new Padding(0)
             };
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96F));
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-
-            if (item.Key == "office")
-            {
-                row.ColumnCount = 3;
-                row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 104F));
-            }
-            row.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
+            row.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
             row.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
+
+            if (hasOfficeButton)
+            {
+                row.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
+            }
 
             Label chip = new Label
             {
                 Dock = DockStyle.Fill,
-                Margin = new Padding(0, 2, 0, 2),
+                Margin = new Padding(0),
                 TextAlign = ContentAlignment.MiddleCenter,
                 RightToLeft = RightToLeft.No,
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
@@ -673,8 +675,7 @@ namespace IcsDesktopSetup
                 TextAlign = ContentAlignment.MiddleRight,
                 RightToLeft = RightToLeft.No,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-                ForeColor = TextDark,
-                AutoEllipsis = true
+                ForeColor = TextDark
             };
 
             Label detail = new Label
@@ -690,22 +691,22 @@ namespace IcsDesktopSetup
             };
 
             row.Controls.Add(chip, 0, 0);
-            row.SetRowSpan(chip, 2);
             row.Controls.Add(title, 1, 0);
             row.Controls.Add(detail, 1, 1);
 
-            if (item.Key == "office")
+            if (hasOfficeButton)
             {
                 Button browseOffice = new Button
                 {
-                    Text = "استعراض...",
+                    Text = "استعراض مجلد Office",
                     Dock = DockStyle.Fill,
-                    Margin = new Padding(6, 4, 0, 4)
+                    Margin = new Padding(6, 2, 0, 4)
                 };
                 StyleSecondaryButton(browseOffice);
+                browseOffice.Font = new Font("Segoe UI", 8.5F);
                 browseOffice.Click += OfficeBrowse_Click;
-                row.Controls.Add(browseOffice, 2, 0);
-                row.SetRowSpan(browseOffice, 2);
+                row.Controls.Add(browseOffice, 0, 2);
+                row.SetColumnSpan(browseOffice, 2);
             }
 
             return row;
