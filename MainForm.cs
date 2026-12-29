@@ -350,7 +350,7 @@ namespace IcsDesktopSetup
             _colorT[index] = 1;
         }
 
-        private static Label MakeRowLabel(Font font, Color color)
+        private Label MakeRowLabel(Font font, Color color)
         {
             return new Label
             {
