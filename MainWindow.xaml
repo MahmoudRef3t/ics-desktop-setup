@@ -135,7 +135,7 @@
                                        TextDecorations="Underline" TextWrapping="Wrap" Margin="0,5,0,0"
                                        HorizontalAlignment="Right" Cursor="Hand"
                                        MouseLeftButtonUp="Row2Link_Click"/>
-                            <TextBlock x:Name="Row2Note" FlowDirection="RightToLeft" TextAlignment="Right" FontSize="10.5" Foreground="#94A3B8" TextWrapping="Wrap"
+                            <TextBlock x:Name="Row2Note" FlowDirection="LeftToRight" TextAlignment="Right" FontSize="10.5" Foreground="#94A3B8" TextWrapping="Wrap"
                                        Margin="0,3,0,0" HorizontalAlignment="Right" Visibility="Collapsed"/>
                             <Grid x:Name="Row2ProgressPanel" Margin="0,10,0,0" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
