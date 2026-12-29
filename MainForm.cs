@@ -747,8 +747,13 @@ namespace IcsDesktopSetup
             {
                 linkPath = result.Path ?? string.Empty;
                 note = index == 1
-                    ? (result.Installed ? @"HKLM\" + OfficeCheck.OfficeToolsKey : string.Empty)
+                    ? (result.Installed ? @"HKLM\" + OfficeCheck.OfficeToolsKey : result.Evidence)
                     : string.Empty;
+            }
+
+            if (string.IsNullOrEmpty(linkPath) && string.IsNullOrEmpty(note))
+            {
+                note = result.Evidence;
             }
 
             _names[index].Text = result.Title;
