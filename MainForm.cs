@@ -90,6 +90,9 @@ namespace IcsDesktopSetup
         private readonly int[] _evidenceTop = new int[2];
         private readonly int[] _glyphTop = new int[2];
         private readonly int[] _glyphLeft = new int[2];
+        private readonly string[] _glyphChar = { string.Empty, string.Empty };
+        private readonly Color[] _lastPillFill = { Color.Empty, Color.Empty };
+        private readonly Color[] _lastGlyphFill = { Color.Empty, Color.Empty };
 
         private readonly List<Anim> _anims = new List<Anim>();
         private readonly System.Windows.Forms.Timer _animTimer = new System.Windows.Forms.Timer { Interval = 15 };
@@ -268,11 +271,12 @@ namespace IcsDesktopSetup
                 Size = new Size(88, 30),
                 Location = new Point(Margin, top + 23),
                 TextAlign = ContentAlignment.MiddleCenter,
+                ImageAlign = ContentAlignment.MiddleCenter,
                 RightToLeft = RightToLeft.Yes,
                 Font = PillFont,
+                BackColor = SurfaceBack,
                 Text = string.Empty
             };
-            RoundCorners(pill, 15);
             _surface.Controls.Add(pill);
             _pills[index] = pill;
 
@@ -282,10 +286,11 @@ namespace IcsDesktopSetup
                 Size = new Size(GlyphSize, GlyphSize),
                 Location = new Point(SurfaceWidth - Margin - GlyphSize, top + 24),
                 TextAlign = ContentAlignment.MiddleCenter,
+                ImageAlign = ContentAlignment.MiddleCenter,
                 Font = GlyphFont,
+                BackColor = SurfaceBack,
                 Text = string.Empty
             };
-            MakeCircle(glyph);
             _surface.Controls.Add(glyph);
             _glyphs[index] = glyph;
 
@@ -315,32 +320,64 @@ namespace IcsDesktopSetup
             _glyphBackPrev[index] = UnknownCircle;
             _glyphForePrev[index] = CircleGlyphText;
             _colorT[index] = 1;
-            _pills[index].BackColor = UnknownPillBack;
+            _pills[index].BackColor = SurfaceBack;
             _pills[index].ForeColor = UnknownPillText;
-            _glyphs[index].BackColor = UnknownCircle;
-            _glyphs[index].ForeColor = CircleGlyphText;
+            _glyphs[index].BackColor = SurfaceBack;
         }
 
-        private static void RoundCorners(Control control, int radius)
+        private static Bitmap MakePillImage(int width, int height, Color fill)
         {
-            using (GraphicsPath path = new GraphicsPath())
+            Bitmap bitmap = new Bitmap(width, height);
+            using (Graphics graphics = Graphics.FromImage(bitmap))
             {
-                path.AddArc(0, 0, radius * 2, radius * 2, 180, 90);
-                path.AddArc(control.Width - (radius * 2) - 1, 0, radius * 2, radius * 2, 270, 90);
-                path.AddArc(control.Width - (radius * 2) - 1, control.Height - (radius * 2) - 1, radius * 2, radius * 2, 0, 90);
-                path.AddArc(0, control.Height - (radius * 2) - 1, radius * 2, radius * 2, 90, 90);
-                path.CloseFigure();
-                control.Region = new Region(path);
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                int radius = height / 2;
+                using (GraphicsPath path = new GraphicsPath())
+                {
+                    path.AddArc(0, 0, radius * 2, radius * 2, 180, 90);
+                    path.AddArc(width - (radius * 2) - 1, 0, radius * 2, radius * 2, 270, 90);
+                    path.AddArc(width - (radius * 2) - 1, height - (radius * 2) - 1, radius * 2, radius * 2, 0, 90);
+                    path.AddArc(0, height - (radius * 2) - 1, radius * 2, radius * 2, 90, 90);
+                    path.CloseFigure();
+                    using (Brush brush = new SolidBrush(fill))
+                    {
+                        graphics.FillPath(brush, path);
+                    }
+                }
             }
+
+            return bitmap;
         }
 
-        private static void MakeCircle(Control control)
+        private static Bitmap MakeGlyphImage(int size, Color fill, string glyph)
         {
-            using (GraphicsPath path = new GraphicsPath())
+            Bitmap bitmap = new Bitmap(size, size);
+            using (Graphics graphics = Graphics.FromImage(bitmap))
             {
-                path.AddEllipse(0, 0, control.Width, control.Height);
-                control.Region = new Region(path);
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+                using (Brush brush = new SolidBrush(fill))
+                {
+                    graphics.FillEllipse(brush, 0, 0, size - 1, size - 1);
+                }
+
+                if (!string.IsNullOrEmpty(glyph))
+                {
+                    float fontSize = size * 0.5f;
+                    using (Font font = new Font("Segoe UI", fontSize, FontStyle.Bold, GraphicsUnit.Pixel))
+                    using (Brush textBrush = new SolidBrush(Color.White))
+                    using (StringFormat format = new StringFormat
+                    {
+                        Alignment = StringAlignment.Center,
+                        LineAlignment = StringAlignment.Center
+                    })
+                    {
+                        graphics.DrawString(glyph, font, textBrush, new RectangleF(0, 0, size, size), format);
+                    }
+                }
             }
+
+            return bitmap;
         }
 
         private static Label MakeText(string text, Font font, Color color, int rightEdge, int top, int maxWidth)
@@ -489,19 +526,26 @@ namespace IcsDesktopSetup
             double colorT = _colorT[index];
             Color pillBack = Blend(_pillBackPrev[index], _pillBackBase[index], colorT);
             Color pillFore = Blend(_pillForePrev[index], _pillForeBase[index], colorT);
-            Color glyphBack = Blend(_glyphBackPrev[index], _glyphBackBase[index], colorT);
-            Color glyphFore = Blend(_glyphForePrev[index], _glyphForeBase[index], colorT);
+            Color circle = Blend(_glyphBackPrev[index], _glyphBackBase[index], colorT);
             double dim = 1 - _rowFade[index];
 
-            _pills[index].BackColor = Blend(pillBack, SurfaceBack, dim);
-            _pills[index].ForeColor = Blend(pillFore, SurfaceBack, dim);
-            _glyphs[index].BackColor = Blend(glyphBack, SurfaceBack, dim);
-            _glyphs[index].ForeColor = Blend(glyphFore, SurfaceBack, dim);
+            Color pillFill = Blend(pillBack, SurfaceBack, dim);
+            Color pillText = Blend(pillFore, SurfaceBack, dim);
+            Color circleFill = Blend(circle, SurfaceBack, dim);
+
+            if (pillFill != _lastPillFill[index] || _pills[index].Image == null)
+            {
+                Bitmap? oldPill = _pills[index].Image as Bitmap;
+                _pills[index].Image = MakePillImage(_pills[index].Width, _pills[index].Height, pillFill);
+                oldPill?.Dispose();
+                _lastPillFill[index] = pillFill;
+            }
+
+            _pills[index].ForeColor = pillText;
             _names[index].ForeColor = Blend(TextDark, SurfaceBack, dim);
             _evidences[index].ForeColor = Blend(TextMuted, SurfaceBack, dim);
 
             int slide = (int)Math.Round(_rowSlide[index]);
-
             _pills[index].Location = new Point(Margin, _pillTop[index] + slide);
             _names[index].Location = new Point(_nameLeft[index], _nameTop[index] + slide);
             _evidences[index].Location = new Point(_evidenceLeft[index], _evidenceTop[index] + slide);
@@ -516,7 +560,14 @@ namespace IcsDesktopSetup
             int centerY = _glyphTop[index] + (GlyphSize / 2) + slide;
             _glyphs[index].Size = new Size(size, size);
             _glyphs[index].Location = new Point(centerX - (size / 2), centerY - (size / 2));
-            MakeCircle(_glyphs[index]);
+
+            Bitmap? currentGlyph = _glyphs[index].Image as Bitmap;
+            if (currentGlyph == null || circleFill != _lastGlyphFill[index] || currentGlyph.Width != size)
+            {
+                _glyphs[index].Image = MakeGlyphImage(size, circleFill, _glyphChar[index]);
+                currentGlyph?.Dispose();
+                _lastGlyphFill[index] = circleFill;
+            }
         }
 
         private async Task RefreshChecksAsync()
@@ -577,7 +628,11 @@ namespace IcsDesktopSetup
             _colorT[index] = hadState ? 0 : 1;
 
             _pills[index].Text = result.Installed ? "متثبت" : "مش متثبت";
-            _glyphs[index].Text = result.Installed ? "✓" : "!";
+            _glyphChar[index] = result.Installed ? "✓" : "!";
+            Bitmap? oldGlyphImage = _glyphs[index].Image as Bitmap;
+            _glyphs[index].Image = null;
+            oldGlyphImage?.Dispose();
+            _lastGlyphFill[index] = Color.Empty;
 
             Label name = _names[index];
             name.Text = result.Title;
