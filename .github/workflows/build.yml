@@ -13,23 +13,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up .NET 8
+      - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
-      - name: Show SDK version
-        run: dotnet --info
+      - name: Build
+        run: dotnet build IcsDesktopSetup.csproj -c Release -v minimal
 
-      - name: Restore
-        run: dotnet restore IcsDesktopSetup.sln
+      - name: Show the exe
+        shell: pwsh
+        run: |
+          $exe = "bin\Release\net48\IcsDesktopSetup.exe"
+          if (-not (Test-Path $exe)) { throw "no exe at $exe" }
+          Get-Item $exe | Select-Object Name, Length
 
-      - name: Build (Release)
-        run: dotnet build IcsDesktopSetup.sln -c Release --no-restore -v normal
-
-      - name: Upload build output
+      - name: Upload the exe
         uses: actions/upload-artifact@v4
         with:
-          name: IcsDesktopSetup-release
-          path: bin/Release/net8.0-windows/
+          name: IcsDesktopSetup-exe
+          path: bin/Release/net48/IcsDesktopSetup.exe
           if-no-files-found: error

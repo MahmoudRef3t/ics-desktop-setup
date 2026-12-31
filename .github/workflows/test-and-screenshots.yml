@@ -1,0 +1,106 @@
+name: test and screenshots
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build everything
+        run: |
+          dotnet build IcsDesktopSetup.csproj -c Release -v minimal
+          dotnet build harness\FakeSetup\FakeSetup.csproj -c Release -v minimal
+          dotnet build harness\Harness.csproj -c Release -v minimal
+
+      - name: Run the engine tests
+        shell: pwsh
+        run: |
+          $fake = (Resolve-Path "harness\FakeSetup\bin\Release\net48\FakeSetup.exe").Path
+          & "harness\Harness\bin\Release\net48\Harness.exe" $fake
+          if ($LASTEXITCODE -ne 0) { throw "the engine tests failed" }
+
+      - name: Screenshots of the real screen
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "bin\Release\net48\IcsDesktopSetup.exe").Path
+          $fake = (Resolve-Path "harness\FakeSetup\bin\Release\net48\FakeSetup.exe").Path
+          $shots = Join-Path $PWD "docs"
+          New-Item -ItemType Directory -Force -Path $shots | Out-Null
+
+          function MakeOffice([string]$name) {
+            $dir = Join-Path $env:RUNNER_TEMP $name
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            Copy-Item $fake (Join-Path $dir "setup.exe") -Force
+            Set-Content -Path (Join-Path $dir "install.xml") -Value '<Configuration Product="ProPlus"><OptionState Id="OfficeShared" State="Local"/></Configuration>'
+            return $dir
+          }
+
+          # 1 - a client machine that has no Office yet: the real check, nothing faked
+          $p = Start-Process -FilePath $exe -ArgumentList @("--screenshot", "$shots\shot-1-missing.png") -PassThru -Wait
+          Write-Host "missing: exit $($p.ExitCode)"
+          if (-not (Test-Path "$shots\shot-1-missing.png")) { throw "no shot-1" }
+
+          # 2 - caught while the install is running
+          $slow = MakeOffice "office-slow"
+          $env:FAKESETUP_MODE = "slow"
+          $p = Start-Process -FilePath $exe -ArgumentList @("--install", "`"$slow`"", "--screenshot", "$shots\shot-2-installing.png", "--screenshot-delay", "4") -PassThru -Wait
+          Write-Host "installing: exit $($p.ExitCode)"
+          Get-Process IcsDesktopSetup -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 2
+
+          # 3 - a setup that says it finished but leaves mso.dll missing: must not claim success
+          $lie = MakeOffice "office-lie"
+          $env:FAKESETUP_MODE = "lie"
+          $p = Start-Process -FilePath $exe -ArgumentList @("--install", "`"$lie`"", "--screenshot", "$shots\shot-3-failed.png", "--capture-when-done", "--exit-when-done") -PassThru -Wait
+          Write-Host "failed install: exit $($p.ExitCode)"
+          if ($p.ExitCode -eq 0) { throw "a fake install must not exit 0" }
+
+          # 4 - a real install: mso.dll and the registry key land, and the screen says installed
+          $ok = MakeOffice "office-ok"
+          $env:FAKESETUP_MODE = "ok"
+          $p = Start-Process -FilePath $exe -ArgumentList @("--install", "`"$ok`"", "--screenshot", "$shots\shot-4-installed.png", "--capture-when-done", "--exit-when-done") -PassThru -Wait
+          Write-Host "installed: exit $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "the real install did not succeed" }
+
+          $mso = Join-Path $env:ProgramFiles "Common Files\Microsoft Shared\OFFICE14\mso.dll"
+          if (-not (Test-Path $mso)) { throw "mso.dll is not there after the install" }
+          $key = "HKLM:\SOFTWARE\Microsoft\Office\14.0\Common\InstallRoot"
+          if (-not (Test-Path $key)) { throw "the Office 2010 Tools key is not there after the install" }
+
+          Get-ChildItem $shots | Select-Object Name, Length
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: docs/*.png
+          if-no-files-found: warn
+
+      - name: Commit the screenshots
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "docs\shot-1-missing.png")) { Write-Host "nothing to commit"; exit 0 }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) { Write-Host "screenshots unchanged"; exit 0 }
+          git commit -m "Update app screenshots"
+          git push origin HEAD:main
