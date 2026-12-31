@@ -1,0 +1,31 @@
+name: cleanup old screen
+
+# One-off: removes the files of the old XAML screen, then removes itself.
+on:
+  push:
+    paths:
+      - '.github/workflows/cleanup.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Remove the old screen files
+        run: |
+          git rm -f --ignore-unmatch \
+            App.xaml App.xaml.cs MainWindow.xaml MainWindow.xaml.cs \
+            PrerequisiteChecker.cs InstallEngine.cs SourceAnalyzer.cs \
+            app.screenshot.manifest Elevation.cs \
+            .github/workflows/screenshot.yml \
+            docs/screenshot.png docs/screenshot-dpi.png docs/screenshot-long.png \
+            docs/state-missing.png docs/state-installing.png docs/state-installed.png
+          git rm -f .github/workflows/cleanup.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Remove the files of the old XAML screen"
+          git push
